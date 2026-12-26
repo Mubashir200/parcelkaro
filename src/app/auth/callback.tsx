@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState, LoadingState } from '@/components';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { handleAuthCallbackUrl } from '@/services/authService';
 import { Colors } from '@/theme/tokens';
@@ -37,7 +38,11 @@ export default function AuthCallbackScreen() {
         return;
       }
       await refreshLiveProfile(result.data);
-      router.replace('/role-selection');
+      if (result.flowType === 'recovery') {
+        router.replace(ROUTES.resetPassword);
+        return;
+      }
+      router.replace(ROUTES.roleSelection);
     }
 
     void completeCallback();
@@ -52,7 +57,7 @@ export default function AuthCallbackScreen() {
           title="Verification Link Failed"
           message={displayedError}
           retryLabel="Back to Sign In"
-          onRetry={() => router.replace('/auth')}
+          onRetry={() => router.replace(ROUTES.auth)}
         />
       ) : (
         <LoadingState message="Completing secure sign-in..." />

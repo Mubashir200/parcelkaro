@@ -14,6 +14,7 @@ export const ROUTES = {
   auth: '/auth' as Href,
   signup: '/auth/signup' as Href,
   authCallback: '/auth/callback' as Href,
+  resetPassword: '/auth/reset-password' as Href,
   roleSelection: '/role-selection' as Href,
   stageStatus: '/stage-status' as Href,
   senderSetup: '/sender-setup' as Href,

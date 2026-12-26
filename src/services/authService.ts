@@ -89,13 +89,25 @@ export async function sendPasswordResetEmail(email: string): Promise<AuthResult>
   }
 
   const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(email), {
-    redirectTo: APP_IDENTITY.authCallbackUrl,
+    redirectTo: `${APP_IDENTITY.authCallbackUrl}?type=recovery`,
   });
 
   if (error) {
     return { ok: false, error: formatAuthError(error.message) };
   }
 
+  return { ok: true };
+}
+
+export async function updateLiveUserPassword(newPassword: string): Promise<AuthResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) {
+    return { ok: false, error: formatAuthError(error.message) };
+  }
   return { ok: true };
 }
 
@@ -159,7 +171,11 @@ function parseParamsFromUrl(rawUrl: string): Record<string, string> {
   return params;
 }
 
-export async function handleAuthCallbackUrl(url: string): Promise<AuthResult<Session>> {
+export interface CallbackResult extends AuthResult<Session> {
+  flowType?: 'recovery' | 'oauth' | 'signup';
+}
+
+export async function handleAuthCallbackUrl(url: string): Promise<CallbackResult> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: NOT_CONFIGURED_MESSAGE };
   }
@@ -172,12 +188,15 @@ export async function handleAuthCallbackUrl(url: string): Promise<AuthResult<Ses
     };
   }
 
+  const flowType: CallbackResult['flowType'] =
+    params.type === 'recovery' ? 'recovery' : params.type === 'signup' ? 'signup' : 'oauth';
+
   if (params.code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
     if (error || !data.session) {
       return { ok: false, error: formatAuthError(error?.message) };
     }
-    return { ok: true, data: data.session };
+    return { ok: true, data: data.session, flowType };
   }
 
   if (params.access_token && params.refresh_token) {
@@ -188,7 +207,7 @@ export async function handleAuthCallbackUrl(url: string): Promise<AuthResult<Ses
     if (error || !data.session) {
       return { ok: false, error: formatAuthError(error?.message) };
     }
-    return { ok: true, data: data.session };
+    return { ok: true, data: data.session, flowType };
   }
 
   return {
@@ -211,6 +230,8 @@ export async function signOutLive(): Promise<AuthResult> {
 interface RawProfileRow {
   id: string;
   full_name: string | null;
+  phone?: string | null;
+  avatar_path?: string | null;
   role: string | null;
   traveller_approval_status: string | null;
   sender_setup_completed: boolean | null;
@@ -263,6 +284,8 @@ export async function fetchUserProfile(user: User): Promise<LiveProfile> {
       id: data.id,
       fullName: data.full_name?.trim() || metadataName,
       email: user.email ?? '',
+      phone: data.phone ?? '',
+      avatarPath: data.avatar_path ?? null,
       role: normalizeRole(data.role),
       travellerApprovalStatus: normalizeTravellerStatus(data.traveller_approval_status),
       senderSetupCompleted: Boolean(data.sender_setup_completed),
@@ -270,6 +293,35 @@ export async function fetchUserProfile(user: User): Promise<LiveProfile> {
     };
   } catch {
     return fallbackProfile;
+  }
+}
+
+export async function persistLiveProfileDetails(
+  userId: string,
+  patch: { fullName?: string; phone?: string; avatarPath?: string | null },
+): Promise<AuthResult> {
+  if (!supabase) {
+    return { ok: false, error: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const payload: Record<string, string | null> = {};
+  if (patch.fullName !== undefined) payload.full_name = patch.fullName.trim();
+  if (patch.phone !== undefined) payload.phone = patch.phone.replace(/\D/g, '');
+  if (patch.avatarPath !== undefined) payload.avatar_path = patch.avatarPath;
+
+  if (Object.keys(payload).length === 0) return { ok: true };
+
+  try {
+    const { error } = await supabase.from('profiles').update(payload).eq('id', userId);
+    if (error) {
+      return { ok: false, error: formatAuthError(error.message) };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to save profile details.',
+    };
   }
 }
 

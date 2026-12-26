@@ -34,6 +34,8 @@ export interface LiveProfile {
   id: string;
   fullName: string;
   email: string;
+  phone?: string;
+  avatarPath?: string | null;
   role: UserRole | null;
   travellerApprovalStatus: TravellerApprovalStatus;
   senderSetupCompleted: boolean;

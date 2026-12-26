@@ -11,6 +11,15 @@ import React, {
 import { DEMO_OTP_CODE, findCityCoords } from '@/constants/domain';
 import { useApp } from '@/contexts/AppContext';
 import {
+  loadDemoAvatarUri,
+  removeDemoAvatarUri,
+  removeLiveAvatar,
+  resolveLiveAvatarSignedUrl,
+  saveDemoAvatarUri,
+  uploadLiveAvatar,
+} from '@/services/avatarService';
+import { persistLiveProfileDetails } from '@/services/authService';
+import {
   createDefaultSenderProfile,
   createDefaultTravellerProfile,
   createTrackingEvent,
@@ -83,9 +92,13 @@ interface ParcelkaroDataContextValue {
   store: DemoStoreState;
   senderProfile: SenderProfile;
   travellerProfile: TravellerProfile;
+  userAvatarUri: string | null;
   unreadNotificationsCount: number;
   lastRealtimeEvent: RealtimeEvent | null;
   adminStats: AdminOverviewStats;
+  saveUserAvatar: (localUri: string) => Promise<{ ok: boolean; error?: string }>;
+  removeUserAvatar: () => Promise<{ ok: boolean; error?: string }>;
+  updateSharedIdentity: (patch: { fullName: string; phone: string }) => Promise<{ ok: boolean; error?: string }>;
   updateSenderProfile: (patch: Partial<SenderProfile>) => Promise<void>;
   saveSenderAddress: (address: Address, setDefault?: boolean) => Promise<void>;
   deleteSenderAddress: (addressId: string) => Promise<void>;
@@ -131,13 +144,31 @@ const EMPTY_STORE: DemoStoreState = {
 };
 
 export function ParcelkaroDataProvider({ children }: { children: React.ReactNode }) {
-  const { appMode, liveSession, demoSession, displayName, displayEmail } = useApp();
+  const { appMode, liveSession, liveProfile, demoSession, displayName, displayEmail, refreshLiveProfile } = useApp();
   const [ready, setReady] = useState(false);
   const [store, setStore] = useState<DemoStoreState>(EMPTY_STORE);
+  const [userAvatarUri, setUserAvatarUri] = useState<string | null>(null);
   const [lastRealtimeEvent, setLastRealtimeEvent] = useState<RealtimeEvent | null>(null);
   const bookingTokensRef = useRef<Set<string>>(new Set());
 
   const activeUserId = liveSession?.user.id ?? demoSession?.id ?? 'guest';
+
+  useEffect(() => {
+    let active = true;
+    async function hydrateAvatar() {
+      if (appMode === 'live') {
+        const signed = await resolveLiveAvatarSignedUrl(liveProfile?.avatarPath);
+        if (active) setUserAvatarUri(signed);
+      } else {
+        const local = await loadDemoAvatarUri();
+        if (active) setUserAvatarUri(local);
+      }
+    }
+    void hydrateAvatar();
+    return () => {
+      active = false;
+    };
+  }, [appMode, liveProfile?.avatarPath]);
 
   useEffect(() => {
     let active = true;
@@ -188,6 +219,83 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       displayEmail || 'traveller@parcelkaro.local',
     );
   }, [activeUserId, displayEmail, displayName, store.travellerProfiles]);
+
+  const saveUserAvatar = useCallback(
+    async (localUri: string): Promise<{ ok: boolean; error?: string }> => {
+      if (appMode === 'live' && liveSession?.user) {
+        const uploaded = await uploadLiveAvatar(liveSession.user.id, localUri);
+        if (!uploaded.ok) {
+          return { ok: false, error: uploaded.error };
+        }
+        const profileRes = await persistLiveProfileDetails(liveSession.user.id, {
+          avatarPath: uploaded.storagePath ?? null,
+        });
+        if (!profileRes.ok) {
+          return {
+            ok: false,
+            error:
+              'Photo uploaded, but saving the avatar reference to your profile failed. Apply migration 0003 if needed.',
+          };
+        }
+        setUserAvatarUri(uploaded.uri ?? localUri);
+        await refreshLiveProfile(liveSession);
+        return { ok: true };
+      }
+
+      const saved = await saveDemoAvatarUri(localUri);
+      if (!saved.ok) return { ok: false, error: saved.error };
+      setUserAvatarUri(saved.uri ?? localUri);
+      return { ok: true };
+    },
+    [appMode, liveSession, refreshLiveProfile],
+  );
+
+  const removeUserAvatar = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    if (appMode === 'live' && liveSession?.user) {
+      const removed = await removeLiveAvatar(liveProfile?.avatarPath);
+      if (!removed.ok) return { ok: false, error: removed.error };
+      await persistLiveProfileDetails(liveSession.user.id, { avatarPath: null });
+      setUserAvatarUri(null);
+      await refreshLiveProfile(liveSession);
+      return { ok: true };
+    }
+    const res = await removeDemoAvatarUri();
+    if (!res.ok) return { ok: false, error: res.error };
+    setUserAvatarUri(null);
+    return { ok: true };
+  }, [appMode, liveProfile?.avatarPath, liveSession, refreshLiveProfile]);
+
+  const updateSharedIdentity = useCallback(
+    async (patch: { fullName: string; phone: string }): Promise<{ ok: boolean; error?: string }> => {
+      if (appMode === 'live' && liveSession?.user) {
+        const res = await persistLiveProfileDetails(liveSession.user.id, patch);
+        if (!res.ok) return { ok: false, error: res.error };
+        await refreshLiveProfile(liveSession);
+      }
+      await commitStore((prev) => {
+        const s =
+          prev.senderProfiles[activeUserId] ??
+          createDefaultSenderProfile(activeUserId, patch.fullName, displayEmail);
+        const t =
+          prev.travellerProfiles[activeUserId] ??
+          createDefaultTravellerProfile(activeUserId, patch.fullName, displayEmail);
+        const now = new Date().toISOString();
+        return {
+          ...prev,
+          senderProfiles: {
+            ...prev.senderProfiles,
+            [activeUserId]: { ...s, fullName: patch.fullName, phone: patch.phone, updatedAt: now },
+          },
+          travellerProfiles: {
+            ...prev.travellerProfiles,
+            [activeUserId]: { ...t, fullName: patch.fullName, phone: patch.phone, updatedAt: now },
+          },
+        };
+      });
+      return { ok: true };
+    },
+    [activeUserId, appMode, commitStore, displayEmail, liveSession, refreshLiveProfile],
+  );
 
   const updateSenderProfile = useCallback(
     async (patch: Partial<SenderProfile>) => {
@@ -843,9 +951,13 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       store,
       senderProfile,
       travellerProfile,
+      userAvatarUri,
       unreadNotificationsCount,
       lastRealtimeEvent,
       adminStats,
+      saveUserAvatar,
+      removeUserAvatar,
+      updateSharedIdentity,
       updateSenderProfile,
       saveSenderAddress,
       deleteSenderAddress,
@@ -881,16 +993,20 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       publishTrip,
       ready,
       recordPayment,
+      removeUserAvatar,
       resetDemoData,
       saveSenderAddress,
+      saveUserAvatar,
       senderProfile,
       store,
       toggleTravellerAvailability,
       travellerProfile,
       unreadNotificationsCount,
       updateSenderProfile,
+      updateSharedIdentity,
       updateTravellerKyc,
       updateTravellerProfile,
+      userAvatarUri,
     ],
   );
 
