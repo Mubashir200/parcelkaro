@@ -3,6 +3,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomNavBar, type BottomNavItem } from '@/components';
+import { ROUTES } from '@/constants/routes';
 import { Colors } from '@/theme/tokens';
 
 export default function SenderLayout() {
@@ -23,7 +24,7 @@ export default function SenderLayout() {
       label: 'Home',
       icon: 'home-outline',
       activeIcon: 'home',
-      onPress: () => router.replace('/sender/index'),
+      onPress: () => router.replace(ROUTES.senderHome),
     },
     {
       key: 'parcels',

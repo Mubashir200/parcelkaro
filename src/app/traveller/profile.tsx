@@ -12,6 +12,7 @@ import {
   StatusBadge,
 } from '@/components';
 import { useApp } from '@/contexts/AppContext';
+import { ROUTES } from '@/constants/routes';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 
@@ -23,7 +24,7 @@ export default function TravellerProfileScreen() {
 
   const handleSwitchToSender = async () => {
     await selectRole('sender');
-    router.replace(senderProfile.setupCompleted ? '/sender/index' : '/sender-setup');
+    router.replace(senderProfile.setupCompleted ? ROUTES.senderHome : ROUTES.senderSetup);
   };
 
   const menuItems = [

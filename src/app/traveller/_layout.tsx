@@ -3,6 +3,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomNavBar, type BottomNavItem } from '@/components';
+import { ROUTES } from '@/constants/routes';
 import { Colors } from '@/theme/tokens';
 
 export default function TravellerLayout() {
@@ -28,7 +29,7 @@ export default function TravellerLayout() {
       label: 'Home',
       icon: 'home-outline',
       activeIcon: 'home',
-      onPress: () => router.replace('/traveller/index'),
+      onPress: () => router.replace(ROUTES.travellerHome),
     },
     {
       key: 'trips',

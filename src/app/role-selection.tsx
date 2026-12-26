@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton, DevModeBanner, StatusBadge } from '@/components';
 import { OnboardingAssets } from '@/constants/assets';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
@@ -67,18 +68,18 @@ export default function RoleSelectionScreen() {
         return;
       }
       if (picked === 'sender') {
-        router.replace(senderProfile.setupCompleted ? '/sender/index' : '/sender-setup');
+        router.replace(senderProfile.setupCompleted ? ROUTES.senderHome : ROUTES.senderSetup);
         return;
       }
       if (!travellerProfile.setupCompleted) {
-        router.replace('/traveller-setup');
+        router.replace(ROUTES.travellerSetup);
         return;
       }
       if (appMode === 'demo' && travellerProfile.kyc.status === 'not_started') {
-        router.replace('/traveller-kyc');
+        router.replace(ROUTES.travellerKyc);
         return;
       }
-      router.replace('/traveller/index');
+      router.replace(ROUTES.travellerHome);
     } finally {
       setSaving(false);
     }

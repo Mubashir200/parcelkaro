@@ -12,6 +12,7 @@ import {
   StatusBadge,
 } from '@/components';
 import { useApp } from '@/contexts/AppContext';
+import { ROUTES } from '@/constants/routes';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 
@@ -31,7 +32,7 @@ export default function SenderProfileScreen() {
       router.replace('/traveller-kyc');
       return;
     }
-    router.replace('/traveller/index');
+    router.replace(ROUTES.travellerHome);
   };
 
   const menuItems = [

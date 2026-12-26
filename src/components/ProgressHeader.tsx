@@ -1,7 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 
@@ -25,10 +30,24 @@ export function ProgressHeader({
   reducedMotion = false,
 }: ProgressHeaderProps) {
   const ratio = totalSteps > 0 ? Math.min(1, Math.max(0, currentStep / totalSteps)) : 0;
+  const targetPct = Math.round(ratio * 100);
+  const progressPct = useSharedValue(targetPct);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(progressPct);
+      progressPct.value = targetPct;
+      return;
+    }
+    progressPct.value = withTiming(targetPct, { duration: 260 });
+    return () => {
+      cancelAnimation(progressPct);
+    };
+  }, [progressPct, reducedMotion, targetPct]);
 
   const progressStyle = useAnimatedStyle(() => ({
-    width: withTiming(`${Math.round(ratio * 100)}%`, { duration: reducedMotion ? 0 : 260 }),
-  }), [ratio, reducedMotion]);
+    width: `${progressPct.value}%`,
+  }));
 
   return (
     <View style={styles.container}>

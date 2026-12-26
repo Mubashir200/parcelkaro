@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -27,6 +27,7 @@ import {
 } from '@/components';
 import { FeatureAssets, OnboardingAssets } from '@/constants/assets';
 import { DEMO_OTP_CODE, PARCEL_CATEGORIES } from '@/constants/domain';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { pickImageFromGallery } from '@/services/mediaService';
@@ -83,6 +84,8 @@ export default function SenderSetupWizard() {
   const [notifMessages, setNotifMessages] = useState(senderProfile.notifications.messages);
   const [notifPromos, setNotifPromos] = useState(senderProfile.notifications.promotions);
   const [error, setError] = useState<string | undefined>();
+  const [saving, setSaving] = useState(false);
+  const navigatingRef = useRef(false);
   const [addrErrors, setAddrErrors] = useState<
     Partial<Record<'houseNo' | 'street' | 'locality' | 'city' | 'state' | 'pinCode', string>>
   >({});
@@ -224,15 +227,25 @@ export default function SenderSetupWizard() {
       return;
     }
     if (step === 6) {
-      await updateSenderProfile({
-        setupCompleted: true,
-        setupStep: TOTAL_STEPS,
-      });
-      setStep(7);
+      if (saving) return;
+      setSaving(true);
+      try {
+        await updateSenderProfile({
+          setupCompleted: true,
+          setupStep: TOTAL_STEPS,
+        });
+        setStep(7);
+      } catch {
+        setError('Could not save your sender profile. Please try again.');
+      } finally {
+        setSaving(false);
+      }
       return;
     }
     if (step === 7) {
-      router.replace('/sender/index');
+      if (navigatingRef.current) return;
+      navigatingRef.current = true;
+      router.replace(ROUTES.senderHome);
     }
   };
 
@@ -548,6 +561,7 @@ export default function SenderSetupWizard() {
                         ? 'Continue to Sender Dashboard'
                         : 'Continue'
               }
+              loading={saving}
               onPress={() => void handleNext()}
               rightIcon={<Ionicons name="arrow-forward" size={18} color={Colors.white} />}
             />

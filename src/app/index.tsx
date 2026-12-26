@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import React from 'react';
 
 import { LoadingState } from '@/components';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 
@@ -14,28 +15,32 @@ export default function EntryScreen() {
   }
 
   if (!onboardingCompleted) {
-    return <Redirect href="/onboarding" />;
+    return <Redirect href={ROUTES.onboarding} />;
   }
 
   if (!isAuthenticated) {
-    return <Redirect href="/auth" />;
+    return <Redirect href={ROUTES.auth} />;
   }
 
   if (!selectedRole) {
-    return <Redirect href="/role-selection" />;
+    return <Redirect href={ROUTES.roleSelection} />;
   }
 
   if (selectedRole === 'sender') {
-    return <Redirect href={senderProfile.setupCompleted ? '/sender/index' : '/sender-setup'} />;
+    return (
+      <Redirect
+        href={senderProfile.setupCompleted ? ROUTES.senderHome : ROUTES.senderSetup}
+      />
+    );
   }
 
   if (!travellerProfile.setupCompleted) {
-    return <Redirect href="/traveller-setup" />;
+    return <Redirect href={ROUTES.travellerSetup} />;
   }
 
   if (appMode === 'demo' && travellerProfile.kyc.status === 'not_started') {
-    return <Redirect href="/traveller-kyc" />;
+    return <Redirect href={ROUTES.travellerKyc} />;
   }
 
-  return <Redirect href="/traveller/index" />;
+  return <Redirect href={ROUTES.travellerHome} />;
 }

@@ -49,25 +49,7 @@ function RootNavigator() {
           contentStyle: { backgroundColor: Colors.background },
           animation: 'fade_from_bottom',
         }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-        <Stack.Screen name="auth/index" />
-        <Stack.Screen name="auth/signup" />
-        <Stack.Screen name="auth/callback" />
-        <Stack.Screen name="role-selection" />
-        <Stack.Screen name="stage-status" />
-        <Stack.Screen name="sender-setup" />
-        <Stack.Screen name="traveller-setup" />
-        <Stack.Screen name="traveller-kyc" />
-        <Stack.Screen name="sender" />
-        <Stack.Screen name="traveller" />
-        <Stack.Screen name="notifications" />
-        <Stack.Screen name="payments" />
-        <Stack.Screen name="saved-addresses" />
-        <Stack.Screen name="support" />
-        <Stack.Screen name="admin" />
-      </Stack>
+      />
     </>
   );
 }

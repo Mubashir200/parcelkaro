@@ -25,6 +25,7 @@ import {
 } from '@/components';
 import { OnboardingAssets } from '@/constants/assets';
 import { KYC_DOC_OPTIONS } from '@/constants/domain';
+import { ROUTES } from '@/constants/routes';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { captureImageFromCamera, pickImageFromGallery } from '@/services/mediaService';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
@@ -185,7 +186,7 @@ export default function TravellerKycWizard() {
     }
     if (step === 6) return goStep(7);
     if (step === 7) return handleSubmitDemo();
-    router.replace('/traveller/index');
+    router.replace(ROUTES.travellerHome);
   };
 
   const meta = STEP_META[step - 1] ?? STEP_META[0];
@@ -198,7 +199,7 @@ export default function TravellerKycWizard() {
         showBack={step > 1 && step < 8 && !processing}
         onBack={() => void goStep(step - 1)}
         rightLabel={step === 1 ? 'Skip to Demo' : undefined}
-        onRightPress={step === 1 ? () => router.replace('/traveller/index') : undefined}
+        onRightPress={step === 1 ? () => router.replace(ROUTES.travellerHome) : undefined}
       />
 
       <KeyboardAvoidingView
