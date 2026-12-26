@@ -1,7 +1,8 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const EAS_PROJECT_ID = process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '';
-const IS_DEV_BUILD = (process.env.APP_ENV ?? 'development') === 'development';
+const APP_ENV = process.env.APP_ENV ?? 'development';
+const IS_PRODUCTION_BUILD = APP_ENV === 'production';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -13,19 +14,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'parcelkaro',
   userInterfaceStyle: 'light',
   backgroundColor: '#F7F6FC',
-  // Prevent automatic remote OTA update downloads during development builds.
-  // Preview and production builds retain OTA update capability when configured.
-  updates: IS_DEV_BUILD
-    ? {
-        enabled: false,
-        checkAutomatically: 'NEVER',
-        fallbackToCacheTimeout: 0,
-      }
-    : {
-        enabled: true,
-        checkAutomatically: 'ON_LOAD',
-        fallbackToCacheTimeout: 0,
-      },
+  // Disable remote OTA downloads in development and unlinked standalone preview APKs.
+  // Production builds retain OTA update capability once EAS_PROJECT_ID is configured.
+  updates:
+    IS_PRODUCTION_BUILD && Boolean(EAS_PROJECT_ID)
+      ? {
+          enabled: true,
+          checkAutomatically: 'ON_LOAD',
+          fallbackToCacheTimeout: 0,
+        }
+      : {
+          enabled: false,
+          checkAutomatically: 'NEVER',
+          fallbackToCacheTimeout: 0,
+        },
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.parcelkaro.app',

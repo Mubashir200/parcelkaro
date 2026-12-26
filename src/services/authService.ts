@@ -306,13 +306,35 @@ export async function fetchUserProfileWithStatus(user: User): Promise<FetchProfi
   }
 
   try {
-    const { data, error } = await supabase
+    let data: RawProfileRow | null = null;
+    let error: { code?: string; message: string } | null = null;
+
+    const fullRes = await supabase
       .from('profiles')
       .select(
-        'id, full_name, role, traveller_approval_status, sender_setup_completed, traveller_setup_completed',
+        'id, full_name, phone, avatar_path, role, traveller_approval_status, sender_setup_completed, traveller_setup_completed',
       )
       .eq('id', user.id)
       .maybeSingle<RawProfileRow>();
+
+    if (
+      fullRes.error &&
+      (fullRes.error.code === '42703' || /phone|avatar_path/i.test(fullRes.error.message))
+    ) {
+      // Fallback cleanly if optional phone / avatar_path columns haven't been added yet (migration 0003).
+      const baseRes = await supabase
+        .from('profiles')
+        .select(
+          'id, full_name, role, traveller_approval_status, sender_setup_completed, traveller_setup_completed',
+        )
+        .eq('id', user.id)
+        .maybeSingle<RawProfileRow>();
+      data = baseRes.data;
+      error = baseRes.error;
+    } else {
+      data = fullRes.data;
+      error = fullRes.error;
+    }
 
     if (error) {
       return {
