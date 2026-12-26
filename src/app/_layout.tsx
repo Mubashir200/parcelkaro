@@ -10,18 +10,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { APP_IDENTITY } from '@/constants/config';
 import { AppProvider, useApp } from '@/contexts/AppContext';
+import { ParcelkaroDataProvider, useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors } from '@/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { isHydrating } = useApp();
+  const { ready } = useParcelkaroData();
 
   useEffect(() => {
-    if (!isHydrating) {
+    if (!isHydrating && ready) {
       void SplashScreen.hideAsync();
     }
-  }, [isHydrating]);
+  }, [isHydrating, ready]);
 
   useEffect(() => {
     const subscription = Linking.addEventListener('url', ({ url }) => {
@@ -55,6 +57,16 @@ function RootNavigator() {
         <Stack.Screen name="auth/callback" />
         <Stack.Screen name="role-selection" />
         <Stack.Screen name="stage-status" />
+        <Stack.Screen name="sender-setup" />
+        <Stack.Screen name="traveller-setup" />
+        <Stack.Screen name="traveller-kyc" />
+        <Stack.Screen name="sender" />
+        <Stack.Screen name="traveller" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="payments" />
+        <Stack.Screen name="saved-addresses" />
+        <Stack.Screen name="support" />
+        <Stack.Screen name="admin" />
       </Stack>
     </>
   );
@@ -65,7 +77,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <AppProvider>
-          <RootNavigator />
+          <ParcelkaroDataProvider>
+            <RootNavigator />
+          </ParcelkaroDataProvider>
         </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

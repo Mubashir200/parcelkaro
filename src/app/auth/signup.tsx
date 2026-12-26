@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton, AppCard, AppHeader, AppInput } from '@/components';
+import { AppButton, AppCard, AppHeader, AppInput, GoogleAuthButton } from '@/components';
 import { BrandAssets } from '@/constants/assets';
 import { isGoogleSignInReady } from '@/constants/config';
 import { useApp } from '@/contexts/AppContext';
@@ -100,6 +100,12 @@ export default function SignUpScreen() {
 
   const handleGoogleSignIn = async () => {
     setFormError(undefined);
+    if (!isGoogleSignInReady) {
+      setFormError(
+        'Google Sign-In setup is pending. Please configure Google OAuth credentials to use this feature.',
+      );
+      return;
+    }
     setGoogleLoading(true);
     try {
       const result = await signInWithGoogleOAuth();
@@ -239,25 +245,19 @@ export default function SignUpScreen() {
                 testID="signup-submit-button"
               />
 
-              {isGoogleSignInReady ? (
-                <View style={styles.googleSection}>
-                  <View style={styles.dividerRow}>
-                    <View style={styles.dividerLine} />
-                    <Text style={styles.dividerText}>or</Text>
-                    <View style={styles.dividerLine} />
-                  </View>
-                  <AppButton
-                    label="Continue with Google"
-                    variant="outline"
-                    onPress={() => void handleGoogleSignIn()}
-                    loading={googleLoading}
-                    disabled={submitting}
-                    leftIcon={
-                      <Ionicons name="logo-google" size={18} color={Colors.primaryPurple} />
-                    }
-                  />
+              <View style={styles.googleSection}>
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>or</Text>
+                  <View style={styles.dividerLine} />
                 </View>
-              ) : null}
+                <GoogleAuthButton
+                  onPress={() => void handleGoogleSignIn()}
+                  loading={googleLoading}
+                  disabled={submitting}
+                  pendingConfig={!isGoogleSignInReady}
+                />
+              </View>
 
               <View style={styles.loginPrompt}>
                 <Text style={styles.loginPromptText}>Already have an account?</Text>

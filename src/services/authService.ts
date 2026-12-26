@@ -106,7 +106,8 @@ export async function signInWithGoogleOAuth(): Promise<AuthResult<Session>> {
   if (!isGoogleSignInReady) {
     return {
       ok: false,
-      error: 'Google Sign-In is not enabled in this environment yet.',
+      error:
+        'Google Sign-In setup is pending. Please configure Google OAuth credentials to use this feature.',
     };
   }
 

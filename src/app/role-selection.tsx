@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, DevModeBanner, StatusBadge } from '@/components';
 import { OnboardingAssets } from '@/constants/assets';
 import { useApp } from '@/contexts/AppContext';
+import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
 import type { UserRole } from '@/types/app';
 
@@ -50,6 +51,7 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
 
 export default function RoleSelectionScreen() {
   const { appMode, displayName, selectedRole, selectRole, signOut } = useApp();
+  const { senderProfile, travellerProfile } = useParcelkaroData();
   const [picked, setPicked] = useState<UserRole | null>(selectedRole);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | undefined>();
@@ -64,7 +66,19 @@ export default function RoleSelectionScreen() {
         setNotice(res.warning ?? 'Could not save your role.');
         return;
       }
-      router.replace('/stage-status');
+      if (picked === 'sender') {
+        router.replace(senderProfile.setupCompleted ? '/sender/index' : '/sender-setup');
+        return;
+      }
+      if (!travellerProfile.setupCompleted) {
+        router.replace('/traveller-setup');
+        return;
+      }
+      if (appMode === 'demo' && travellerProfile.kyc.status === 'not_started') {
+        router.replace('/traveller-kyc');
+        return;
+      }
+      router.replace('/traveller/index');
     } finally {
       setSaving(false);
     }
