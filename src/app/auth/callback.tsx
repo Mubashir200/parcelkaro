@@ -42,7 +42,7 @@ export default function AuthCallbackScreen() {
         router.replace(ROUTES.resetPassword);
         return;
       }
-      router.replace(ROUTES.roleSelection);
+      router.replace(ROUTES.root);
     }
 
     void completeCallback();

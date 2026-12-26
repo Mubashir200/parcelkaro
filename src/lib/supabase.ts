@@ -14,6 +14,7 @@ if (isSupabaseConfigured) {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      flowType: 'pkce',
     },
   });
 }

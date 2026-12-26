@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppCard, AppHeader, AppInput, GoogleAuthButton } from '@/components';
 import { BrandAssets } from '@/constants/assets';
 import { isGoogleSignInReady } from '@/constants/config';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { signInWithGoogleOAuth, signUpWithEmail } from '@/services/authService';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
@@ -99,6 +100,7 @@ export default function SignUpScreen() {
   };
 
   const handleGoogleSignIn = async () => {
+    if (googleLoading) return;
     setFormError(undefined);
     if (!isGoogleSignInReady) {
       setFormError(
@@ -114,7 +116,7 @@ export default function SignUpScreen() {
         return;
       }
       await refreshLiveProfile(result.data);
-      router.replace('/role-selection');
+      router.replace(ROUTES.root);
     } finally {
       setGoogleLoading(false);
     }

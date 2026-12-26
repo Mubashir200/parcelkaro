@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppCard, AppInput, AppModal, DevModeBanner, GoogleAuthButton } from '@/components';
 import { BrandAssets } from '@/constants/assets';
 import { ENV_CONFIG, isGoogleSignInReady, isSupabaseConfigured } from '@/constants/config';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import {
   sendPasswordResetEmail,
@@ -60,13 +61,14 @@ export default function SignInScreen() {
         return;
       }
       await refreshLiveProfile(result.data);
-      router.replace('/role-selection');
+      router.replace(ROUTES.root);
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
+    if (googleLoading) return;
     setFormError(undefined);
     if (!isGoogleSignInReady) {
       setFormError(
@@ -82,7 +84,7 @@ export default function SignInScreen() {
         return;
       }
       await refreshLiveProfile(result.data);
-      router.replace('/role-selection');
+      router.replace(ROUTES.root);
     } finally {
       setGoogleLoading(false);
     }

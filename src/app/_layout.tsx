@@ -13,6 +13,7 @@ import { APP_IDENTITY } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { AppProvider, useApp } from '@/contexts/AppContext';
 import { ParcelkaroDataProvider, useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
+import { isOAuthBrowserActive } from '@/services/authService';
 import { Colors } from '@/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
@@ -29,6 +30,8 @@ function RootNavigator() {
 
   useEffect(() => {
     const subscription = Linking.addEventListener('url', ({ url }) => {
+      // Skip when WebBrowser.openAuthSessionAsync is already handling this OAuth callback URL.
+      if (isOAuthBrowserActive()) return;
       if (url.includes(APP_IDENTITY.authCallbackPath)) {
         router.replace({
           pathname: '/auth/callback',

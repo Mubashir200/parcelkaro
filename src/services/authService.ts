@@ -13,6 +13,13 @@ import { formatAuthError, normalizeEmail } from '@/utils/validation';
 
 WebBrowser.maybeCompleteAuthSession();
 
+let oauthBrowserActive = false;
+const processedAuthCodes = new Set<string>();
+
+export function isOAuthBrowserActive(): boolean {
+  return oauthBrowserActive;
+}
+
 const NOT_CONFIGURED_MESSAGE =
   'Live Supabase authentication is not connected yet. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env, or try Demo Mode.';
 
@@ -128,6 +135,9 @@ export async function signInWithGoogleOAuth(): Promise<AuthResult<Session>> {
     options: {
       redirectTo: APP_IDENTITY.authCallbackUrl,
       skipBrowserRedirect: true,
+      queryParams: {
+        prompt: 'select_account',
+      },
     },
   });
 
@@ -135,16 +145,26 @@ export async function signInWithGoogleOAuth(): Promise<AuthResult<Session>> {
     return { ok: false, error: formatAuthError(error?.message) };
   }
 
-  const browserResult = await WebBrowser.openAuthSessionAsync(
-    data.url,
-    APP_IDENTITY.authCallbackUrl,
-  );
+  oauthBrowserActive = true;
+  try {
+    const browserResult = await WebBrowser.openAuthSessionAsync(
+      data.url,
+      APP_IDENTITY.authCallbackUrl,
+    );
 
-  if (browserResult.type !== 'success' || !browserResult.url) {
-    return { ok: false, error: 'Google sign-in was cancelled.' };
+    if (browserResult.type !== 'success' || !browserResult.url) {
+      return { ok: false, error: 'Google sign-in was cancelled.' };
+    }
+
+    return await handleAuthCallbackUrl(browserResult.url);
+  } catch {
+    return {
+      ok: false,
+      error: 'Unable to open Google Sign-In. Check your internet connection and try again.',
+    };
+  } finally {
+    oauthBrowserActive = false;
   }
-
-  return handleAuthCallbackUrl(browserResult.url);
 }
 
 function parseParamsFromUrl(rawUrl: string): Record<string, string> {
@@ -192,8 +212,14 @@ export async function handleAuthCallbackUrl(url: string): Promise<CallbackResult
     params.type === 'recovery' ? 'recovery' : params.type === 'signup' ? 'signup' : 'oauth';
 
   if (params.code) {
+    if (processedAuthCodes.has(params.code)) {
+      const existing = await getActiveLiveSession();
+      if (existing) return { ok: true, data: existing, flowType };
+    }
+    processedAuthCodes.add(params.code);
     const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
     if (error || !data.session) {
+      processedAuthCodes.delete(params.code);
       return { ok: false, error: formatAuthError(error?.message) };
     }
     return { ok: true, data: data.session, flowType };
