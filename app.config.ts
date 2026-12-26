@@ -1,6 +1,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const EAS_PROJECT_ID = process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '';
+const IS_DEV_BUILD = (process.env.APP_ENV ?? 'development') === 'development';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -12,6 +13,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'parcelkaro',
   userInterfaceStyle: 'light',
   backgroundColor: '#F7F6FC',
+  // Prevent automatic remote OTA update downloads during development builds.
+  // Preview and production builds retain OTA update capability when configured.
+  updates: IS_DEV_BUILD
+    ? {
+        enabled: false,
+        checkAutomatically: 'NEVER',
+        fallbackToCacheTimeout: 0,
+      }
+    : {
+        enabled: true,
+        checkAutomatically: 'ON_LOAD',
+        fallbackToCacheTimeout: 0,
+      },
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.parcelkaro.app',
@@ -53,9 +67,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-splash-screen',
       {
         image: './assets/images/brand/parcelkaro-logo.png',
-        imageWidth: 160,
+        imageWidth: 200,
         resizeMode: 'contain',
         backgroundColor: '#F7F6FC',
+        dark: {
+          image: './assets/images/brand/parcelkaro-logo.png',
+          backgroundColor: '#F7F6FC',
+        },
+        android: {
+          image: './assets/images/brand/parcelkaro-logo.png',
+          imageWidth: 200,
+          resizeMode: 'contain',
+          backgroundColor: '#F7F6FC',
+          dark: {
+            image: './assets/images/brand/parcelkaro-logo.png',
+            backgroundColor: '#F7F6FC',
+          },
+        },
       },
     ],
     'expo-web-browser',

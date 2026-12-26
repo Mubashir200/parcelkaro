@@ -18,6 +18,7 @@ import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
 
 interface BrandedSplashScreenProps {
   message?: string;
+  subtitle?: string;
   timeoutMs?: number;
   onRetry?: () => void;
   onFallbackToAuth?: () => void;
@@ -75,6 +76,7 @@ function WaveDot({ delayMs, reducedMotion }: { delayMs: number; reducedMotion: b
 
 export function BrandedSplashScreen({
   message = 'Preparing your journey...',
+  subtitle = 'Getting everything ready for you.',
   timeoutMs = 8000,
   onRetry,
   onFallbackToAuth,
@@ -210,6 +212,7 @@ export function BrandedSplashScreen({
             </View>
 
             <Text style={styles.message}>{message}</Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
         )}
       </View>
@@ -325,8 +328,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryPurple,
   },
   message: {
-    ...Typography.bodyMedium,
+    ...Typography.subheading,
+    color: Colors.mainText,
+    fontWeight: '700',
+  },
+  subtitle: {
+    ...Typography.caption,
     color: Colors.secondaryText,
+    marginTop: -Spacing.xs,
   },
   recoveryCard: {
     width: '100%',
