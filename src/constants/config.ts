@@ -16,10 +16,30 @@ export const ENV_CONFIG = {
   enableDemoMode: process.env.EXPO_PUBLIC_ENABLE_DEMO_MODE !== 'false',
 } as const;
 
+function isPlaceholderValue(value: string): boolean {
+  const upper = value.toUpperCase();
+  return (
+    upper.includes('YOUR_EXISTING_') ||
+    upper.includes('YOUR_SUPABASE_') ||
+    upper.includes('PLACEHOLDER') ||
+    value.startsWith('<')
+  );
+}
+
+const isValidSupabaseUrl = (value: string): boolean => {
+  if (!value || isPlaceholderValue(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
 export const isSupabaseConfigured = Boolean(
-  ENV_CONFIG.supabaseUrl &&
+  isValidSupabaseUrl(ENV_CONFIG.supabaseUrl) &&
     ENV_CONFIG.supabasePublishableKey &&
-    ENV_CONFIG.supabaseUrl.startsWith('http'),
+    !isPlaceholderValue(ENV_CONFIG.supabasePublishableKey),
 );
 
 export const isGoogleSignInReady = isSupabaseConfigured && ENV_CONFIG.googleOAuthEnabled;
