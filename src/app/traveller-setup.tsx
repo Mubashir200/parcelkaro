@@ -21,6 +21,7 @@ import {
   ChipSelector,
   DevModeBanner,
   OtpInput,
+  OtpVerifiedCard,
   ProgressHeader,
   StatusBadge,
   ToggleRow,
@@ -166,18 +167,16 @@ export default function TravellerSetupWizard() {
       return;
     }
     if (step === 3) {
-      if (!otpVerified) {
-        if (!isDemo) return setError('Live OTP verification is unavailable without an SMS provider.');
-        if (otp.trim() !== DEMO_OTP_CODE) {
-          return setError(`Invalid Demo OTP. Enter ${DEMO_OTP_CODE}.`);
-        }
-        setOtpVerified(true);
-        await updateTravellerProfile({
-          phoneVerified: true,
-          phoneVerificationMode: 'demo',
-        });
+      if (otpVerified) return;
+      if (!isDemo) return setError('Live OTP verification is unavailable without an SMS provider.');
+      if (otp.trim() !== DEMO_OTP_CODE) {
+        return setError(`Invalid Demo OTP. Enter ${DEMO_OTP_CODE}.`);
       }
-      await goStep(4);
+      setOtpVerified(true);
+      await updateTravellerProfile({
+        phoneVerified: true,
+        phoneVerificationMode: 'demo',
+      });
       return;
     }
     if (step === 4) {
@@ -303,28 +302,36 @@ export default function TravellerSetupWizard() {
           ) : null}
 
           {step === 3 ? (
-            <AppCard style={styles.centerCard}>
-              <Image source={FeatureAssets.otpPhoneLock} style={styles.otpImage} resizeMode="contain" />
-              <StatusBadge
-                label={isDemo ? 'SIMULATED OTP — NO REAL SMS' : 'LIVE PHONE OTP'}
-                tone={isDemo ? 'orange' : 'info'}
+            otpVerified ? (
+              <OtpVerifiedCard
+                phone={phone}
+                isDemo={isDemo}
+                onContinue={() => void goStep(4)}
+                continueLabel="Continue to Travel Profile"
               />
-              <Text style={styles.phoneText}>+91 {phone || 'XXXXXXXXXX'}</Text>
-              {isDemo ? (
-                <Text style={styles.demoHint}>Demo Test OTP: {DEMO_OTP_CODE}</Text>
-              ) : null}
-              {!otpSent ? (
-                <AppButton label="Send OTP to Verify" size="md" onPress={handleSendOtp} />
-              ) : (
-                <View style={styles.otpWrap}>
-                  <OtpInput value={otp} onChange={setOtp} />
-                  <Pressable disabled={resendSec > 0} onPress={handleSendOtp} style={styles.resendBtn}>
-                    <Text style={styles.link}>{resendSec > 0 ? `Resend in ${resendSec}s` : 'Resend OTP'}</Text>
-                  </Pressable>
-                </View>
-              )}
-              {otpVerified ? <StatusBadge label="Verified (Demo)" tone="success" iconName="checkmark-circle" /> : null}
-            </AppCard>
+            ) : (
+              <AppCard style={styles.centerCard}>
+                <Image source={FeatureAssets.otpPhoneLock} style={styles.otpImage} resizeMode="contain" />
+                <StatusBadge
+                  label={isDemo ? 'SIMULATED OTP — NO REAL SMS' : 'LIVE PHONE OTP'}
+                  tone={isDemo ? 'orange' : 'info'}
+                />
+                <Text style={styles.phoneText}>+91 {phone || 'XXXXXXXXXX'}</Text>
+                {isDemo ? (
+                  <Text style={styles.demoHint}>Demo Test OTP: {DEMO_OTP_CODE}</Text>
+                ) : null}
+                {!otpSent ? (
+                  <AppButton label="Send OTP to Verify" size="md" onPress={handleSendOtp} />
+                ) : (
+                  <View style={styles.otpWrap}>
+                    <OtpInput value={otp} onChange={setOtp} />
+                    <Pressable disabled={resendSec > 0} onPress={handleSendOtp} style={styles.resendBtn}>
+                      <Text style={styles.link}>{resendSec > 0 ? `Resend in ${resendSec}s` : 'Resend OTP'}</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </AppCard>
+            )
           ) : null}
 
           {step === 4 ? (
@@ -432,25 +439,25 @@ export default function TravellerSetupWizard() {
             </View>
           ) : null}
 
-          <View style={styles.footer}>
-            <AppButton
-              label={
-                step === 1
-                  ? 'Start Registration'
-                  : step === 3
-                    ? otpVerified
-                      ? 'Continue'
-                      : 'Verify OTP'
-                    : step === 7
-                      ? 'Save Traveller Profile'
-                      : step === 8
-                        ? 'Continue to Demo KYC Wizard'
-                        : 'Continue'
-              }
-              onPress={() => void handleNext()}
-              rightIcon={<Ionicons name="arrow-forward" size={18} color={Colors.white} />}
-            />
-          </View>
+          {!(step === 3 && otpVerified) ? (
+            <View style={styles.footer}>
+              <AppButton
+                label={
+                  step === 1
+                    ? 'Start Registration'
+                    : step === 3
+                      ? 'Verify OTP'
+                      : step === 7
+                        ? 'Save Traveller Profile'
+                        : step === 8
+                          ? 'Continue to Demo KYC Wizard'
+                          : 'Continue'
+                }
+                onPress={() => void handleNext()}
+                rightIcon={<Ionicons name="arrow-forward" size={18} color={Colors.white} />}
+              />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

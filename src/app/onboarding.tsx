@@ -70,50 +70,51 @@ function OnboardingSlideView({
     transform: [{ translateY: floatY.value }],
   }));
 
-  const illustrationWidth = Math.min(width - Spacing.xxl * 2, 360);
+  const illustrationWidth = Math.min(width - Spacing.xxl * 2, 340);
+  const illustrationHeight = Math.min(illustrationMaxHeight, illustrationWidth * 0.68);
 
   return (
     <View style={[styles.slide, { width }]}>
-      <View style={styles.imageStage}>
+      <View style={styles.heroGroup}>
         <Animated.View style={[styles.imageWrap, imageAnimatedStyle]}>
           <Image
             source={item.image}
             style={{
               width: illustrationWidth,
-              height: Math.min(illustrationMaxHeight, illustrationWidth * 0.72),
+              height: illustrationHeight,
             }}
             resizeMode="contain"
             accessibilityLabel={item.heading}
           />
         </Animated.View>
-      </View>
 
-      <View style={styles.textBlock}>
-        <Animated.Text
-          key={`title-${item.id}-${isActive ? 'on' : 'off'}`}
-          entering={
-            reducedMotion || !isActive
-              ? undefined
-              : FadeInDown.duration(320).springify().damping(18)
-          }
-          style={[
-            styles.heading,
-            item.accentTone === 'success' && styles.headingSuccess,
-          ]}
-        >
-          {item.heading}
-        </Animated.Text>
-        <Animated.Text
-          key={`desc-${item.id}-${isActive ? 'on' : 'off'}`}
-          entering={
-            reducedMotion || !isActive
-              ? undefined
-              : FadeInDown.delay(80).duration(340)
-          }
-          style={styles.description}
-        >
-          {item.description}
-        </Animated.Text>
+        <View style={styles.textBlock}>
+          <Animated.Text
+            key={`title-${item.id}-${isActive ? 'on' : 'off'}`}
+            entering={
+              reducedMotion || !isActive
+                ? undefined
+                : FadeInDown.duration(320).springify().damping(18)
+            }
+            style={[
+              styles.heading,
+              item.accentTone === 'success' && styles.headingSuccess,
+            ]}
+          >
+            {item.heading}
+          </Animated.Text>
+          <Animated.Text
+            key={`desc-${item.id}-${isActive ? 'on' : 'off'}`}
+            entering={
+              reducedMotion || !isActive
+                ? undefined
+                : FadeInDown.delay(70).duration(320)
+            }
+            style={styles.description}
+          >
+            {item.description}
+          </Animated.Text>
+        </View>
       </View>
     </View>
   );
@@ -284,13 +285,15 @@ const styles = StyleSheet.create({
   slide: {
     flex: 1,
     paddingHorizontal: Spacing.xxl,
-    justifyContent: 'center',
-  },
-  imageStage: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 200,
+  },
+  heroGroup: {
+    width: '100%',
+    maxWidth: 460,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xl,
   },
   imageWrap: {
     alignItems: 'center',
@@ -299,13 +302,12 @@ const styles = StyleSheet.create({
   textBlock: {
     alignItems: 'center',
     paddingHorizontal: Spacing.sm,
-    paddingBottom: Spacing.xl,
+    gap: Spacing.sm,
   },
   heading: {
     ...Typography.display,
     color: Colors.mainText,
     textAlign: 'center',
-    marginBottom: Spacing.md,
   },
   headingSuccess: {
     color: Colors.mainText,
@@ -314,13 +316,17 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.secondaryText,
     textAlign: 'center',
-    maxWidth: 330,
+    maxWidth: 320,
+    lineHeight: 23,
   },
   footer: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     paddingHorizontal: Spacing.xxl,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xl,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
   },
   actions: {
     gap: Spacing.md,

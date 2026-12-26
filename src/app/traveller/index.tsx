@@ -11,6 +11,7 @@ import {
   EmptyState,
   ParcelCard,
   ProfileAvatar,
+  ResponsiveContainer,
   RouteMapCard,
   StatusBadge,
   ToggleRow,
@@ -72,6 +73,7 @@ export default function TravellerHomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer style={styles.inner}>
         {/* Header — visual sibling of Sender Dashboard */}
         <View style={styles.header}>
           <View style={styles.brandLeft}>
@@ -293,6 +295,7 @@ export default function TravellerHomeScreen() {
             ))}
           </View>
         )}
+        </ResponsiveContainer>
       </ScrollView>
     </SafeAreaView>
   );
@@ -300,7 +303,8 @@ export default function TravellerHomeScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
-  scroll: { padding: Spacing.xl, gap: Spacing.lg, paddingBottom: Spacing.xxxl },
+  scroll: { padding: Spacing.xl, paddingBottom: Spacing.xxxl },
+  inner: { gap: Spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   brandLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
   logo: { width: 42, height: 42 },

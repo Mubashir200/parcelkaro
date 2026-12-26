@@ -14,7 +14,7 @@ interface DeliveryCardProps {
   onPress: () => void;
 }
 
-export function DeliveryCard({ delivery, parcel, onPress }: DeliveryCardProps) {
+export const DeliveryCard = React.memo(function DeliveryCard({ delivery, parcel, onPress }: DeliveryCardProps) {
   const meta = PARCEL_STATUS_META[delivery.status];
 
   return (
@@ -54,7 +54,7 @@ export function DeliveryCard({ delivery, parcel, onPress }: DeliveryCardProps) {
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

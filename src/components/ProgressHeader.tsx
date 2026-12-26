@@ -147,11 +147,13 @@ const styles = StyleSheet.create({
   },
   skipBtn: {
     paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.lightLavender,
   },
   skipText: {
     ...Typography.label,
-    color: Colors.secondaryText,
+    color: Colors.deepPurple,
   },
   pressed: {
     opacity: 0.7,

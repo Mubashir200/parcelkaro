@@ -12,7 +12,7 @@ interface TripCardProps {
   trip: Trip;
 }
 
-export function TripCard({ trip }: TripCardProps) {
+export const TripCard = React.memo(function TripCard({ trip }: TripCardProps) {
   const modeMeta = TRAVEL_MODES.find((m) => m.value === trip.travelMode);
   const depDate = new Date(trip.departureIso).toLocaleString('en-IN', {
     day: 'numeric',
@@ -65,7 +65,7 @@ export function TripCard({ trip }: TripCardProps) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

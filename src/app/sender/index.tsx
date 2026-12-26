@@ -11,6 +11,7 @@ import {
   EmptyState,
   ParcelCard,
   ProfileAvatar,
+  ResponsiveContainer,
 } from '@/components';
 import { BrandAssets, OnboardingAssets } from '@/constants/assets';
 import { ROUTES } from '@/constants/routes';
@@ -36,6 +37,7 @@ export default function SenderHomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer style={styles.inner}>
         <View style={styles.header}>
           <View style={styles.brandLeft}>
             <Image source={BrandAssets.logo} style={styles.logo} resizeMode="contain" />
@@ -170,6 +172,7 @@ export default function SenderHomeScreen() {
             />
           </AppCard>
         )}
+        </ResponsiveContainer>
       </ScrollView>
     </SafeAreaView>
   );
@@ -177,7 +180,8 @@ export default function SenderHomeScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
-  scroll: { padding: Spacing.xl, gap: Spacing.lg, paddingBottom: Spacing.xxxl },
+  scroll: { padding: Spacing.xl, paddingBottom: Spacing.xxxl },
+  inner: { gap: Spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   logo: { width: 42, height: 42 },

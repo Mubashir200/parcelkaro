@@ -18,6 +18,7 @@ import {
   AppButton,
   AppCard,
   AppInput,
+  DateOfBirthPicker,
   DevModeBanner,
   ProgressHeader,
   StatusBadge,
@@ -265,7 +266,13 @@ export default function TravellerKycWizard() {
               <View style={styles.spacer} />
               <AppInput label="Sample Holder Name" value={holderName} onChangeText={setHolderName} leftIconName="person-outline" />
               <AppInput label="Sample Masked Reference" value={sampleRef} onChangeText={setSampleRef} leftIconName="document-text-outline" helperText={`Example: ${selectedDoc.sampleRef}`} />
-              <AppInput label="Sample Date of Birth" value={sampleDob} onChangeText={setSampleDob} leftIconName="calendar-outline" />
+              <DateOfBirthPicker
+                label="Sample Date of Birth"
+                value={sampleDob}
+                onChange={setSampleDob}
+                placeholder="Select fictional sample DOB"
+                optional={false}
+              />
             </AppCard>
           ) : null}
 

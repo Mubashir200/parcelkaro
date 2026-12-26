@@ -19,8 +19,10 @@ import {
   AppCard,
   AppInput,
   ChipSelector,
+  DateOfBirthPicker,
   DevModeBanner,
   OtpInput,
+  OtpVerifiedCard,
   ProgressHeader,
   StatusBadge,
   ToggleRow,
@@ -132,6 +134,7 @@ export default function SenderSetupWizard() {
   };
 
   const handleVerifyOtp = async () => {
+    if (otpVerified) return;
     setError(undefined);
     if (!isDemo) {
       setError('Live OTP verification is not available without an SMS provider.');
@@ -147,7 +150,6 @@ export default function SenderSetupWizard() {
       phoneVerified: true,
       phoneVerificationMode: 'demo',
     });
-    await goStep(4);
   };
 
   const handleNext = async () => {
@@ -357,63 +359,69 @@ export default function SenderSetupWizard() {
                 maxLength={10}
                 leftIconName="call-outline"
               />
-              <AppInput
+              <DateOfBirthPicker
                 label="Date of Birth (Optional)"
                 value={dob}
-                onChangeText={setDob}
-                placeholder="YYYY-MM-DD"
-                leftIconName="calendar-outline"
+                onChange={setDob}
+                placeholder="Choose your date of birth"
+                optional
               />
             </AppCard>
           ) : null}
 
           {step === 3 ? (
-            <AppCard style={styles.otpCard}>
-              <Image
-                source={FeatureAssets.otpPhoneLock}
-                style={styles.otpImage}
-                resizeMode="contain"
+            otpVerified ? (
+              <OtpVerifiedCard
+                phone={phone}
+                isDemo={isDemo}
+                onContinue={() => void goStep(4)}
+                continueLabel="Continue to Pickup Address"
               />
-              <StatusBadge
-                label={isDemo ? 'SIMULATED OTP — NO REAL SMS' : 'LIVE PHONE VERIFICATION'}
-                tone={isDemo ? 'orange' : 'info'}
-                iconName="shield-outline"
-              />
-              <View style={styles.phoneDisplayRow}>
-                <Text style={styles.phoneDisplay}>+91 {phone || 'XXXXXXXXXX'}</Text>
-                <Pressable onPress={() => void goStep(2)}>
-                  <Text style={styles.editLink}>Edit</Text>
-                </Pressable>
-              </View>
-
-              {isDemo ? (
-                <Text style={styles.demoOtpHint}>
-                  Demo Test Code: <Text style={styles.bold}>{DEMO_OTP_CODE}</Text> (no SMS sent)
-                </Text>
-              ) : null}
-
-              {!otpSent ? (
-                <AppButton
-                  label="Send OTP to Verify"
-                  size="md"
-                  onPress={handleSendOtp}
+            ) : (
+              <AppCard style={styles.otpCard}>
+                <Image
+                  source={FeatureAssets.otpPhoneLock}
+                  style={styles.otpImage}
+                  resizeMode="contain"
                 />
-              ) : (
-                <View style={styles.otpInputWrap}>
-                  <OtpInput value={otp} onChange={setOtp} />
-                  <View style={styles.resendRow}>
-                    <Pressable disabled={resendSec > 0} onPress={handleSendOtp}>
-                      <Text style={[styles.editLink, resendSec > 0 && styles.disabledLink]}>
-                        {resendSec > 0 ? `Resend OTP in ${resendSec}s` : 'Resend OTP'}
-                      </Text>
-                    </Pressable>
-                  </View>
+                <StatusBadge
+                  label={isDemo ? 'SIMULATED OTP — NO REAL SMS' : 'LIVE PHONE VERIFICATION'}
+                  tone={isDemo ? 'orange' : 'info'}
+                  iconName="shield-outline"
+                />
+                <View style={styles.phoneDisplayRow}>
+                  <Text style={styles.phoneDisplay}>+91 {phone || 'XXXXXXXXXX'}</Text>
+                  <Pressable onPress={() => void goStep(2)}>
+                    <Text style={styles.editLink}>Edit</Text>
+                  </Pressable>
                 </View>
-              )}
-              {otpVerified ? (
-                <StatusBadge label="Phone Verified (Demo)" tone="success" iconName="checkmark-circle" />
-              ) : null}
-            </AppCard>
+
+                {isDemo ? (
+                  <Text style={styles.demoOtpHint}>
+                    Demo Test Code: <Text style={styles.bold}>{DEMO_OTP_CODE}</Text> (no SMS sent)
+                  </Text>
+                ) : null}
+
+                {!otpSent ? (
+                  <AppButton
+                    label="Send OTP to Verify"
+                    size="md"
+                    onPress={handleSendOtp}
+                  />
+                ) : (
+                  <View style={styles.otpInputWrap}>
+                    <OtpInput value={otp} onChange={setOtp} />
+                    <View style={styles.resendRow}>
+                      <Pressable disabled={resendSec > 0} onPress={handleSendOtp}>
+                        <Text style={[styles.editLink, resendSec > 0 && styles.disabledLink]}>
+                          {resendSec > 0 ? `Resend OTP in ${resendSec}s` : 'Resend OTP'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </AppCard>
+            )
           ) : null}
 
           {step === 4 ? (
@@ -546,26 +554,26 @@ export default function SenderSetupWizard() {
             </View>
           ) : null}
 
-          <View style={styles.footer}>
-            <AppButton
-              label={
-                step === 1
-                  ? 'Start Setup'
-                  : step === 3
-                    ? otpVerified
-                      ? 'Continue'
-                      : 'Verify OTP'
-                    : step === 6
-                      ? 'Complete Sender Setup'
-                      : step === 7
-                        ? 'Continue to Sender Dashboard'
-                        : 'Continue'
-              }
-              loading={saving}
-              onPress={() => void handleNext()}
-              rightIcon={<Ionicons name="arrow-forward" size={18} color={Colors.white} />}
-            />
-          </View>
+          {!(step === 3 && otpVerified) ? (
+            <View style={styles.footer}>
+              <AppButton
+                label={
+                  step === 1
+                    ? 'Start Setup'
+                    : step === 3
+                      ? 'Verify OTP'
+                      : step === 6
+                        ? 'Complete Sender Setup'
+                        : step === 7
+                          ? 'Continue to Sender Dashboard'
+                          : 'Continue'
+                }
+                loading={saving}
+                onPress={() => void handleNext()}
+                rightIcon={<Ionicons name="arrow-forward" size={18} color={Colors.white} />}
+              />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

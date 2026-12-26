@@ -15,7 +15,7 @@ interface ParcelCardProps {
   showEarningsInstead?: boolean;
 }
 
-export function ParcelCard({
+export const ParcelCard = React.memo(function ParcelCard({
   parcel,
   actionLabel,
   onPress,
@@ -69,7 +69,7 @@ export function ParcelCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
