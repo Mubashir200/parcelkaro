@@ -1,6 +1,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-const EAS_PROJECT_ID = process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '';
+const EAS_PROJECT_ID =
+  process.env.EXPO_PUBLIC_EAS_PROJECT_ID || 'eb2475e7-6033-4823-be96-c17b1df80677';
 const APP_ENV = process.env.APP_ENV ?? 'development';
 const IS_PRODUCTION_BUILD = APP_ENV === 'production';
 
@@ -116,9 +117,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: true,
   },
   extra: {
+    ...config.extra,
     router: {
       origin: false,
     },
-    ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}),
+    eas: {
+      projectId: EAS_PROJECT_ID,
+    },
   },
 });
