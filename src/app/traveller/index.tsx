@@ -1,27 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  AppButton,
   AppCard,
-  DevModeBanner,
+  DeliveryCard,
   EmptyState,
   ParcelCard,
+  ProfileAvatar,
+  RouteMapCard,
   StatusBadge,
   ToggleRow,
 } from '@/components';
+import { BrandAssets, OnboardingAssets } from '@/constants/assets';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { formatINR } from '@/services/pricingService';
-import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
+import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
 
 export default function TravellerHomeScreen() {
   const { appMode, displayName } = useApp();
   const {
     store,
     travellerProfile,
+    userAvatarUri,
     unreadNotificationsCount,
     toggleTravellerAvailability,
   } = useParcelkaroData();
@@ -34,18 +40,28 @@ export default function TravellerHomeScreen() {
       )
     : [];
 
+  const activeDeliveries = isDemo
+    ? store.deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'cancelled')
+    : [];
   const completedDeliveries = isDemo
     ? store.deliveries.filter((d) => d.status === 'delivered')
     : [];
-  const totalDemoEarnings = completedDeliveries.reduce((sum, d) => sum + d.earningsAmount, 0);
-  const firstName = (travellerProfile.fullName || displayName || 'Traveller').split(' ')[0];
+  const upcomingTrip = isDemo ? store.trips.find((t) => t.status === 'active') : undefined;
 
-  const kycBadgeLabel =
-    travellerProfile.kyc.status === 'completed_demo'
-      ? 'KYC: completed_demo'
-      : travellerProfile.kyc.status === 'not_started'
-        ? 'KYC: Not Started'
-        : `KYC: ${travellerProfile.kyc.status.replace('_', ' ')}`;
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  const todayDemoEarnings = completedDeliveries
+    .filter((d) => (d.completedAt ?? d.updatedAt).slice(0, 10) === todayPrefix)
+    .reduce((sum, d) => sum + d.earningsAmount, 0);
+  const monthlyDemoEarnings = completedDeliveries.reduce((sum, d) => sum + d.earningsAmount, 0);
+
+  const firstName = (travellerProfile.fullName || displayName || 'Traveller').split(' ')[0];
+  const activeDelivery = activeDeliveries[0];
+
+  const kycBadgeLabel = isDemo
+    ? travellerProfile.kyc.status === 'completed_demo'
+      ? 'DEMO TRAVELLER · Simulated KYC Done'
+      : `DEMO TRAVELLER · KYC ${travellerProfile.kyc.status.replace('_', ' ')}`
+    : 'Live Traveller · Verification Pending';
 
   const handleToggleAvail = async () => {
     setAvailNotice(undefined);
@@ -56,36 +72,114 @@ export default function TravellerHomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Header — visual sibling of Sender Dashboard */}
         <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.greeting}>Hello, {firstName}</Text>
-            <StatusBadge
-              label={kycBadgeLabel}
-              tone={travellerProfile.kyc.status === 'completed_demo' ? 'orange' : 'warning'}
-              iconName="shield-outline"
+          <View style={styles.brandLeft}>
+            <Image source={BrandAssets.logo} style={styles.logo} resizeMode="contain" />
+            <View style={styles.greetingWrap}>
+              <Text numberOfLines={1} style={styles.greeting}>
+                Hello, {firstName}
+              </Text>
+              <Text style={styles.subGreeting}>Traveller Dashboard</Text>
+            </View>
+          </View>
+          <View style={styles.headerRight}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              onPress={() => router.push(ROUTES.notifications)}
+              style={styles.bellBtn}
+            >
+              <Ionicons name="notifications-outline" size={21} color={Colors.mainText} />
+              {unreadNotificationsCount > 0 ? (
+                <View style={styles.badgeDot}>
+                  <Text style={styles.badgeDotText}>
+                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <ProfileAvatar
+              uri={userAvatarUri}
+              name={travellerProfile.fullName || displayName}
+              size={44}
+              onPress={() => router.push(ROUTES.travellerProfile)}
+              fallbackIcon="person"
             />
           </View>
-          <Pressable onPress={() => router.push('/notifications')} style={styles.bellBtn}>
-            <Ionicons name="notifications-outline" size={22} color={Colors.mainText} />
-            {unreadNotificationsCount > 0 ? (
-              <View style={styles.badgeDot}>
-                <Text style={styles.badgeDotText}>
-                  {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
         </View>
 
-        {isDemo ? <DevModeBanner modeLabel="DEMO TRAVELLER · Simulated Earnings & KYC" tone="demo" /> : null}
+        {/* Compact Status Pill */}
+        <View style={styles.statusRow}>
+          <StatusBadge
+            label={kycBadgeLabel}
+            tone={isDemo ? 'orange' : 'warning'}
+            iconName={isDemo ? 'flask-outline' : 'shield-outline'}
+          />
+        </View>
 
+        {/* Travel Route / Upcoming Trip Card */}
+        {upcomingTrip ? (
+          <View style={styles.tripWrap}>
+            <RouteMapCard
+              originCity={upcomingTrip.originCity}
+              destinationCity={upcomingTrip.destinationCity}
+              originCoords={upcomingTrip.originCoords}
+              destinationCoords={upcomingTrip.destinationCoords}
+              isDemo={isDemo}
+              label={`UPCOMING TRIP · ${upcomingTrip.travelMode.toUpperCase()}`}
+            />
+            <View style={styles.tripFooter}>
+              <Text style={styles.tripMeta}>
+                {new Date(upcomingTrip.departureIso).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                })}{' '}
+                · {upcomingTrip.availableCapacityKg} kg avail.
+              </Text>
+              <Pressable onPress={() => router.push(ROUTES.travellerTrips)}>
+                <Text style={styles.link}>View Trip</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.heroTripCard}>
+            <View style={styles.heroTripCopy}>
+              <Text style={styles.heroTripTitle}>Plan Your Journey</Text>
+              <Text style={styles.heroTripDesc}>
+                Add your route so matching parcel requests can appear on your trip.
+              </Text>
+              <View style={styles.heroTripBtn}>
+                <AppButton
+                  label="Add a Trip"
+                  size="md"
+                  onPress={() => router.push(ROUTES.travellerAddTrip)}
+                  rightIcon={<Ionicons name="arrow-forward" size={16} color={Colors.white} />}
+                />
+              </View>
+            </View>
+            <Image
+              source={OnboardingAssets.traveller}
+              style={styles.heroArt}
+              resizeMode="contain"
+            />
+          </View>
+        )}
+
+        {/* Compact Availability Card */}
         <AppCard style={styles.availCard}>
           <ToggleRow
-            title={travellerProfile.available && isDemo ? 'Available for Demo Parcels' : 'Unavailable'}
+            title={
+              isDemo
+                ? travellerProfile.available
+                  ? 'Available for Demo Parcels'
+                  : 'Unavailable (Paused)'
+                : 'Unavailable (Pending KYC)'
+            }
             subtitle={
               isDemo
-                ? 'Local Demo Mode toggle — updates your visibility simulation.'
-                : 'Live availability locked until real server-side KYC approval.'
+                ? 'Control your simulated parcel visibility.'
+                : 'Real assignments require server-side KYC approval.'
             }
             value={isDemo ? travellerProfile.available : false}
             onValueChange={() => void handleToggleAvail()}
@@ -93,17 +187,23 @@ export default function TravellerHomeScreen() {
           {availNotice ? <Text style={styles.notice}>{availNotice}</Text> : null}
         </AppCard>
 
-        <View style={styles.earnBanner}>
-          <Text style={styles.earnTitle}>Demo Earnings Summary (Not Real Money)</Text>
+        {/* Refined Compact Earnings Summary */}
+        <View style={styles.earnCard}>
+          <View style={styles.earnHead}>
+            <Text style={styles.earnTag}>DEMO EARNINGS · NOT REAL MONEY</Text>
+            <Pressable onPress={() => router.push(ROUTES.travellerEarnings)}>
+              <Text style={styles.earnLink}>Details</Text>
+            </Pressable>
+          </View>
           <View style={styles.earnRow}>
             <View style={styles.earnCol}>
-              <Text style={styles.earnVal}>{formatINR(totalDemoEarnings)}</Text>
-              <Text style={styles.earnLbl}>Total Demo</Text>
+              <Text style={styles.earnVal}>{formatINR(todayDemoEarnings)}</Text>
+              <Text style={styles.earnLbl}>Today</Text>
             </View>
             <View style={styles.earnDivider} />
             <View style={styles.earnCol}>
-              <Text style={styles.earnVal}>{formatINR(totalDemoEarnings)}</Text>
-              <Text style={styles.earnLbl}>Monthly Demo</Text>
+              <Text style={styles.earnVal}>{formatINR(monthlyDemoEarnings)}</Text>
+              <Text style={styles.earnLbl}>Monthly</Text>
             </View>
             <View style={styles.earnDivider} />
             <View style={styles.earnCol}>
@@ -113,50 +213,76 @@ export default function TravellerHomeScreen() {
           </View>
         </View>
 
+        {/* Quick Actions — matched 2x2 tile rhythm to Sender Dashboard */}
         <Text style={styles.sectionTitle}>Quick Actions</Text>
         <View style={styles.quickGrid}>
           {[
-            { label: 'Add a Trip', icon: 'add-circle-outline' as const, onPress: () => router.push('/traveller/add-trip') },
-            { label: 'Find Parcels', icon: 'search-outline' as const, onPress: () => router.push('/traveller/find-parcels') },
-            { label: 'My Deliveries', icon: 'cube-outline' as const, onPress: () => router.push('/traveller/deliveries') },
-            { label: 'Demo Earnings', icon: 'wallet-outline' as const, onPress: () => router.push('/traveller/earnings') },
+            { label: 'Add a Trip', icon: 'add-circle-outline' as const, onPress: () => router.push(ROUTES.travellerAddTrip) },
+            { label: 'Find Parcels', icon: 'search-outline' as const, onPress: () => router.push(ROUTES.travellerFindParcels) },
+            { label: 'My Deliveries', icon: 'cube-outline' as const, onPress: () => router.push(ROUTES.travellerDeliveries) },
+            { label: 'Earnings', icon: 'wallet-outline' as const, onPress: () => router.push(ROUTES.travellerEarnings) },
           ].map((item) => (
             <Pressable key={item.label} onPress={item.onPress} style={styles.quickTile}>
-              <Ionicons name={item.icon} size={22} color={Colors.deepPurple} />
-              <Text style={styles.quickLabel}>{item.label}</Text>
+              <View style={styles.quickIcon}>
+                <Ionicons name={item.icon} size={20} color={Colors.primaryPurple} />
+              </View>
+              <Text numberOfLines={1} style={styles.quickLabel}>
+                {item.label}
+              </Text>
             </Pressable>
           ))}
         </View>
 
+        {/* Active Delivery Highlight */}
+        {activeDelivery ? (
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionTitle}>Active Delivery</Text>
+            <DeliveryCard
+              delivery={activeDelivery}
+              parcel={store.parcels.find((p) => p.id === activeDelivery.parcelId)}
+              onPress={() =>
+                router.push({
+                  pathname: '/traveller/delivery-flow',
+                  params: { parcelId: activeDelivery.parcelId },
+                })
+              }
+            />
+          </View>
+        ) : null}
+
+        {/* Parcel Opportunities */}
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>Available Parcel Requests</Text>
-          <Pressable onPress={() => router.push('/traveller/find-parcels')}>
-            <Text style={styles.link}>See all</Text>
+          <View>
+            <Text style={styles.sectionTitle}>Parcel Opportunities</Text>
+            <Text style={styles.sectionSub}>Find parcels matching your journey.</Text>
+          </View>
+          <Pressable onPress={() => router.push(ROUTES.travellerFindParcels)}>
+            <Text style={styles.link}>See All</Text>
           </Pressable>
         </View>
 
         {availableParcels.length === 0 ? (
           <AppCard>
             <EmptyState
-              iconName="search-outline"
-              title="No open parcel requests"
+              iconName="cube-outline"
+              title="No matching parcels right now"
               description={
                 isDemo
-                  ? 'Switch to Sender Role to create a demo parcel — it appears right here!'
-                  : 'Live requests require verified traveller accounts.'
+                  ? 'Book a demo parcel in Sender Mode and it appears right here!'
+                  : 'Live eligible parcel requests will appear after verification and backend setup.'
               }
               actionLabel="Add a Trip"
-              onAction={() => router.push('/traveller/add-trip')}
+              onAction={() => router.push(ROUTES.travellerAddTrip)}
             />
           </AppCard>
         ) : (
           <View style={styles.list}>
-            {availableParcels.slice(0, 3).map((parcel) => (
+            {availableParcels.slice(0, 4).map((parcel) => (
               <ParcelCard
                 key={parcel.id}
                 parcel={parcel}
                 showEarningsInstead
-                actionLabel="Review Offer"
+                actionLabel="View Details"
                 onPress={() =>
                   router.push({
                     pathname: '/traveller/parcel-details',
@@ -175,26 +301,104 @@ export default function TravellerHomeScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   scroll: { padding: Spacing.xl, gap: Spacing.lg, paddingBottom: Spacing.xxxl },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerCopy: { gap: 4, flex: 1 },
-  greeting: { ...Typography.display, color: Colors.mainText },
-  bellBtn: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
-  badgeDot: { position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: Colors.orangeAccent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  brandLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
+  logo: { width: 42, height: 42 },
+  greetingWrap: { flex: 1 },
+  greeting: { ...Typography.heading, color: Colors.mainText },
+  subGreeting: { ...Typography.caption, color: Colors.secondaryText },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  bellBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.orangeAccent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
   badgeDotText: { color: Colors.white, fontSize: 10, fontWeight: '800' },
-  availCard: { paddingVertical: Spacing.sm },
+  statusRow: { alignItems: 'flex-start' },
+  tripWrap: { gap: Spacing.xs },
+  tripFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.xs,
+  },
+  tripMeta: { ...Typography.caption, color: Colors.secondaryText, fontWeight: '600' },
+  heroTripCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.lightLavender,
+    borderRadius: Radius.xxl,
+    padding: Spacing.lg,
+    borderWidth: 1.5,
+    borderColor: Colors.lavenderBorder,
+    gap: Spacing.sm,
+    ...Shadows.card,
+  },
+  heroTripCopy: { flex: 1, gap: Spacing.xs },
+  heroTripTitle: { ...Typography.title, color: Colors.deepPurple },
+  heroTripDesc: { ...Typography.caption, color: Colors.secondaryText },
+  heroTripBtn: { marginTop: Spacing.sm, alignSelf: 'flex-start', minWidth: 148 },
+  heroArt: { width: 100, height: 90 },
+  availCard: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.lg },
   notice: { ...Typography.caption, color: Colors.error, marginTop: 4 },
-  earnBanner: { backgroundColor: Colors.deepPurple, borderRadius: Radius.xxl, padding: Spacing.xl, gap: Spacing.md },
-  earnTitle: { ...Typography.caption, color: '#E2D9FA', fontWeight: '600' },
+  earnCard: {
+    backgroundColor: Colors.primaryPurple,
+    borderRadius: Radius.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+    ...Shadows.button,
+  },
+  earnHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  earnTag: { ...Typography.micro, color: '#EAE3FF', letterSpacing: 0.4 },
+  earnLink: { ...Typography.micro, color: Colors.white, textDecorationLine: 'underline' },
   earnRow: { flexDirection: 'row', alignItems: 'center' },
   earnCol: { flex: 1, alignItems: 'center' },
-  earnVal: { ...Typography.title, color: Colors.white },
-  earnLbl: { ...Typography.micro, color: '#D4C8F7', marginTop: 2 },
-  earnDivider: { width: 1, height: 34, backgroundColor: 'rgba(255,255,255,0.2)' },
+  earnVal: { ...Typography.heading, color: Colors.white, fontWeight: '800' },
+  earnLbl: { ...Typography.micro, color: '#DFD6FA', marginTop: 1, fontWeight: '500' },
+  earnDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.22)' },
+  sectionBlock: { gap: Spacing.sm },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { ...Typography.subheading, color: Colors.mainText },
+  sectionSub: { ...Typography.caption, color: Colors.secondaryText },
   link: { ...Typography.label, color: Colors.primaryPurple },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  quickTile: { width: '48.5%', backgroundColor: Colors.white, borderRadius: Radius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: Colors.border, gap: Spacing.xs },
-  quickLabel: { ...Typography.label, color: Colors.mainText },
+  quickTile: {
+    width: '48.5%',
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  quickIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.lightLavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickLabel: { ...Typography.label, color: Colors.mainText, flex: 1 },
   list: { gap: Spacing.md },
 });

@@ -10,15 +10,17 @@ import {
   DevModeBanner,
   EmptyState,
   ParcelCard,
+  ProfileAvatar,
 } from '@/components';
 import { BrandAssets, OnboardingAssets } from '@/constants/assets';
+import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
 
 export default function SenderHomeScreen() {
   const { appMode, displayName } = useApp();
-  const { store, senderProfile, unreadNotificationsCount } = useParcelkaroData();
+  const { store, senderProfile, userAvatarUri, unreadNotificationsCount } = useParcelkaroData();
   const isDemo = appMode !== 'live';
 
   const visibleParcels = isDemo ? store.parcels : [];
@@ -42,21 +44,29 @@ export default function SenderHomeScreen() {
               <Text style={styles.subGreeting}>Sender Dashboard</Text>
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Notifications"
-            onPress={() => router.push('/notifications')}
-            style={styles.bellBtn}
-          >
-            <Ionicons name="notifications-outline" size={22} color={Colors.mainText} />
-            {unreadNotificationsCount > 0 ? (
-              <View style={styles.badgeDot}>
-                <Text style={styles.badgeDotText}>
-                  {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
+          <View style={styles.headerRight}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              onPress={() => router.push(ROUTES.notifications)}
+              style={styles.bellBtn}
+            >
+              <Ionicons name="notifications-outline" size={21} color={Colors.mainText} />
+              {unreadNotificationsCount > 0 ? (
+                <View style={styles.badgeDot}>
+                  <Text style={styles.badgeDotText}>
+                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <ProfileAvatar
+              uri={userAvatarUri}
+              name={senderProfile.fullName || displayName}
+              size={44}
+              onPress={() => router.push(ROUTES.senderProfile)}
+            />
+          </View>
         </View>
 
         {isDemo ? <DevModeBanner modeLabel="DEMO MODE · Sample Local Data" tone="demo" /> : null}
@@ -173,6 +183,7 @@ const styles = StyleSheet.create({
   logo: { width: 42, height: 42 },
   greeting: { ...Typography.heading, color: Colors.mainText },
   subGreeting: { ...Typography.caption, color: Colors.secondaryText },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   bellBtn: {
     width: 44,
     height: 44,

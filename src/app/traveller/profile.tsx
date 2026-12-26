@@ -9,18 +9,31 @@ import {
   AppCard,
   ConfirmationModal,
   DevModeBanner,
+  EditProfileModal,
+  ProfileAvatar,
+  ProfilePhotoSheet,
   StatusBadge,
 } from '@/components';
-import { useApp } from '@/contexts/AppContext';
 import { ROUTES } from '@/constants/routes';
+import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
-import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
+import { Colors, Spacing, Typography } from '@/theme/tokens';
 
 export default function TravellerProfileScreen() {
   const { appMode, displayName, displayEmail, selectRole, signOut } = useApp();
-  const { senderProfile, travellerProfile, resetDemoData } = useParcelkaroData();
+  const {
+    senderProfile,
+    travellerProfile,
+    userAvatarUri,
+    saveUserAvatar,
+    removeUserAvatar,
+    updateSharedIdentity,
+    resetDemoData,
+  } = useParcelkaroData();
   const isDemo = appMode !== 'live';
   const [confirmReset, setConfirmReset] = useState(false);
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const handleSwitchToSender = async () => {
     await selectRole('sender');
@@ -28,34 +41,54 @@ export default function TravellerProfileScreen() {
   };
 
   const menuItems = [
-    { label: 'Demo KYC Verification Wizard', icon: 'shield-checkmark-outline' as const, onPress: () => router.push('/traveller-kyc') },
-    { label: 'Edit Traveller Registration', icon: 'create-outline' as const, onPress: () => router.push('/traveller-setup') },
-    { label: 'Notifications', icon: 'notifications-outline' as const, onPress: () => router.push('/notifications') },
-    { label: 'Payments & Demo Receipts', icon: 'wallet-outline' as const, onPress: () => router.push('/payments') },
-    { label: 'Help, Terms & Privacy', icon: 'help-circle-outline' as const, onPress: () => router.push('/support') },
+    { label: 'Personal Information', icon: 'person-outline' as const, onPress: () => setEditOpen(true) },
+    { label: 'Travel Preferences', icon: 'car-outline' as const, onPress: () => router.push(ROUTES.travellerSetup) },
+    { label: 'Saved Addresses', icon: 'bookmark-outline' as const, onPress: () => router.push(ROUTES.savedAddresses) },
+    { label: 'KYC / Verification Status', icon: 'shield-checkmark-outline' as const, onPress: () => router.push(ROUTES.travellerKyc) },
+    { label: 'Notifications', icon: 'notifications-outline' as const, onPress: () => router.push(ROUTES.notifications) },
+    { label: 'Payments & Receipts', icon: 'wallet-outline' as const, onPress: () => router.push(ROUTES.payments) },
+    { label: 'Help, Terms & Privacy', icon: 'help-circle-outline' as const, onPress: () => router.push(ROUTES.support) },
     ...(isDemo
-      ? [{ label: 'Admin Foundation (Demo)', icon: 'shield-outline' as const, onPress: () => router.push('/admin') }]
+      ? [{ label: 'Admin Preview (Demo)', icon: 'shield-outline' as const, onPress: () => router.push(ROUTES.admin) }]
       : []),
   ];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Traveller Profile</Text>
-        {isDemo ? <DevModeBanner modeLabel="DEMO MODE · Local Profile" tone="demo" /> : null}
+        {isDemo ? (
+          <DevModeBanner modeLabel="DEMO MODE · Local Profile & Photo" tone="demo" />
+        ) : (
+          <StatusBadge label="Live Supabase Account" tone="success" iconName="shield-checkmark" />
+        )}
 
         <AppCard style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <Ionicons name="airplane" size={26} color={Colors.orangeAccent} />
-          </View>
+          <ProfileAvatar
+            uri={userAvatarUri}
+            name={travellerProfile.fullName || displayName}
+            size={68}
+            editable
+            onPress={() => setPhotoSheetOpen(true)}
+          />
           <View style={styles.copy}>
-            <Text style={styles.name}>{travellerProfile.fullName || displayName}</Text>
-            <Text style={styles.muted}>{travellerProfile.email || displayEmail}</Text>
-            <Text style={styles.muted}>
-              Mode: {travellerProfile.travelMode.toUpperCase()} · Max {travellerProfile.maxCapacityKg} kg
+            <Text numberOfLines={1} style={styles.name}>
+              {travellerProfile.fullName || displayName}
             </Text>
+            <Text numberOfLines={1} style={styles.muted}>
+              {travellerProfile.email || displayEmail}
+            </Text>
+            <Text style={styles.muted}>
+              {travellerProfile.phone ? `+91 ${travellerProfile.phone}` : 'Phone not set'}
+            </Text>
+            <View style={styles.badgeRow}>
+              <StatusBadge label="Traveller" tone="orange" />
+              <StatusBadge
+                label={isDemo ? travellerProfile.kyc.status : 'Live KYC Pending'}
+                tone={travellerProfile.kyc.status === 'completed_demo' ? 'success' : 'warning'}
+              />
+            </View>
           </View>
-          <StatusBadge label="Traveller" tone="orange" />
         </AppCard>
 
         <AppCard style={styles.menuCard}>
@@ -91,11 +124,30 @@ export default function TravellerProfileScreen() {
             variant="ghost"
             onPress={async () => {
               await signOut();
-              router.replace('/onboarding');
+              router.replace(ROUTES.onboarding);
             }}
           />
         </View>
       </ScrollView>
+
+      <ProfilePhotoSheet
+        visible={photoSheetOpen}
+        currentUri={userAvatarUri}
+        isDemo={isDemo}
+        onClose={() => setPhotoSheetOpen(false)}
+        onSavePhoto={saveUserAvatar}
+        onRemovePhoto={removeUserAvatar}
+      />
+
+      <EditProfileModal
+        visible={editOpen}
+        fullName={travellerProfile.fullName || displayName}
+        email={travellerProfile.email || displayEmail}
+        phone={travellerProfile.phone}
+        isDemo={isDemo}
+        onClose={() => setEditOpen(false)}
+        onSave={updateSharedIdentity}
+      />
 
       <ConfirmationModal
         visible={confirmReset}
@@ -118,10 +170,10 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.xl, gap: Spacing.lg, paddingBottom: Spacing.xxxl },
   title: { ...Typography.display, color: Colors.mainText },
   profileCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  avatar: { width: 56, height: 56, borderRadius: Radius.pill, backgroundColor: Colors.orangeSoft, alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1, gap: 2 },
-  name: { ...Typography.subheading, color: Colors.mainText },
+  copy: { flex: 1, gap: 3 },
+  name: { ...Typography.heading, color: Colors.mainText },
   muted: { ...Typography.caption, color: Colors.secondaryText },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   menuCard: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.lg },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   menuBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.border },
