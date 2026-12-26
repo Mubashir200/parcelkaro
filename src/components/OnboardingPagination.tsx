@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
+  interpolate,
   interpolateColor,
   useAnimatedStyle,
+  useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -26,18 +29,29 @@ function PaginationDot({
   onPress?: (index: number) => void;
   reducedMotion?: boolean;
 }) {
-  const animatedStyle = useAnimatedStyle(() => {
-    const targetWidth = active ? 24 : 8;
-    const duration = reducedMotion ? 0 : 220;
-    return {
-      width: withTiming(targetWidth, { duration }),
-      backgroundColor: interpolateColor(
-        withTiming(active ? 1 : 0, { duration }),
-        [0, 1],
-        [Colors.lavenderBorder, Colors.primaryPurple],
-      ),
+  const progress = useSharedValue(active ? 1 : 0);
+
+  useEffect(() => {
+    const target = active ? 1 : 0;
+    if (reducedMotion) {
+      cancelAnimation(progress);
+      progress.value = target;
+      return;
+    }
+    progress.value = withTiming(target, { duration: 220 });
+    return () => {
+      cancelAnimation(progress);
     };
-  }, [active, reducedMotion]);
+  }, [active, progress, reducedMotion]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    width: interpolate(progress.value, [0, 1], [8, 24]),
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [Colors.lavenderBorder, Colors.primaryPurple],
+    ),
+  }));
 
   return (
     <Pressable
