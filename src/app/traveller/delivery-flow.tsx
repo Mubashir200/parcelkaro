@@ -8,7 +8,6 @@ import {
   AppButton,
   AppCard,
   AppHeader,
-  DevModeBanner,
   EmptyState,
   OtpInput,
   RouteMapCard,
@@ -185,29 +184,25 @@ export default function DeliveryFlowScreen() {
         onBack={() => router.back()}
       />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.bannerWrap}>
-          <DevModeBanner modeLabel="DEMO DELIVERY · Synced with Sender Tracking" tone="demo" />
-        </View>
-
         <RouteMapCard
           originCity={parcel.pickupAddress.city}
           destinationCity={parcel.destinationAddress.city}
           originCoords={parcel.pickupAddress.coordinates}
           destinationCoords={parcel.destinationAddress.coordinates}
           transitProgressPct={delivery.transitProgressPct}
-          isDemo
+          isDemo={false}
         />
 
         {currentStep === 8 ? (
           <AppCard style={styles.completeCard}>
             <Image source={OnboardingAssets.successBadge} style={styles.successImg} resizeMode="contain" />
-            <StatusBadge label="DELIVERED (DEMO)" tone="success" iconName="checkmark-circle" />
+            <StatusBadge label="DELIVERED" tone="success" iconName="checkmark-circle" />
             <Text style={styles.completeTitle}>Delivery Completed!</Text>
             <Text style={styles.completeEarn}>
-              Demo Earnings Added: {formatINR(delivery.earningsAmount)}
+              Estimated Payout: {formatINR(delivery.earningsAmount)}
             </Text>
             <Text style={styles.mutedCenter}>
-              Not real withdrawable money. Sender tracking timeline has also updated to Delivered.
+              Live payout settlement requires payment gateway integration.
             </Text>
           </AppCard>
         ) : (

@@ -20,7 +20,6 @@ import {
   AppInput,
   ChipSelector,
   DateOfBirthPicker,
-  DevModeBanner,
   OtpInput,
   OtpVerifiedCard,
   ProgressHeader,
@@ -285,12 +284,6 @@ export default function SenderSetupWizard() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {isDemo ? (
-            <View style={styles.bannerWrap}>
-              <DevModeBanner modeLabel="DEMO MODE · Local Sender Profile" tone="demo" />
-            </View>
-          ) : null}
-
           <View style={styles.headerBlock}>
             <Text style={styles.stepTag}>STEP {step} OF {TOTAL_STEPS}</Text>
             <Text style={styles.title}>{currentMeta.title}</Text>
@@ -522,8 +515,8 @@ export default function SenderSetupWizard() {
               </AppCard>
 
               <Text style={styles.confirmNote}>
-                By continuing, you confirm your profile details are accurate for{' '}
-                {isDemo ? 'local Demo Mode use' : 'your Parcelkaro sender profile'}.
+                By continuing, you confirm your profile details are accurate for your Parcelkaro
+                sender profile.
               </Text>
             </View>
           ) : null}

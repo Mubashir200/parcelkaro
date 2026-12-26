@@ -125,44 +125,7 @@ export const PARCEL_STATUS_META: Record<
   cancelled: { label: 'Cancelled', tone: 'error' },
 };
 
-export const DEMO_TRAVELLER_MATCHES: readonly DemoTravellerOption[] = [
-  {
-    id: 'demo-trv-rohan',
-    name: 'Rohan Sharma (Demo)',
-    travelMode: 'car',
-    originCity: 'Bengaluru',
-    destinationCity: 'Hyderabad',
-    availableCapacityKg: 12,
-    sampleRating: 4.8,
-    sampleTrips: 14,
-    departureLabel: 'Tomorrow, 07:30 AM',
-    isDemo: true,
-  },
-  {
-    id: 'demo-trv-ananya',
-    name: 'Ananya Verma (Demo)',
-    travelMode: 'train',
-    originCity: 'Mumbai',
-    destinationCity: 'Pune',
-    availableCapacityKg: 8,
-    sampleRating: 4.9,
-    sampleTrips: 21,
-    departureLabel: 'Today, 06:15 PM',
-    isDemo: true,
-  },
-  {
-    id: 'demo-trv-kabir',
-    name: 'Kabir Patel (Demo)',
-    travelMode: 'bus',
-    originCity: 'Ahmedabad',
-    destinationCity: 'Mumbai',
-    availableCapacityKg: 6,
-    sampleRating: 4.6,
-    sampleTrips: 9,
-    departureLabel: 'In 2 days, 09:00 PM',
-    isDemo: true,
-  },
-] as const;
+export const DEMO_TRAVELLER_MATCHES: readonly DemoTravellerOption[] = [] as const;
 
 export const DELIVERY_TIMING_OPTIONS: readonly string[] = [
   'Flexible (2–4 days)',

@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppCard, ChipSelector, DeliveryCard, EmptyState } from '@/components';
-import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Spacing, Typography } from '@/theme/tokens';
 import type { ParcelStatus } from '@/types/models';
@@ -22,16 +21,15 @@ const TABS: readonly { value: TabKey; label: string }[] = [
 ];
 
 export default function TravellerDeliveriesScreen() {
-  const { appMode } = useApp();
-  const { store } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const { store, backendStatus } = useParcelkaroData();
+  const liveReady = backendStatus === 'live_connected';
   const [tab, setTab] = useState<TabKey>('all');
 
   const deliveries = useMemo(() => {
-    const base = isDemo ? store.deliveries : [];
+    const base = liveReady ? store.deliveries : [];
     if (tab === 'all') return base;
     return base.filter((d) => d.status === tab);
-  }, [isDemo, store.deliveries, tab]);
+  }, [liveReady, store.deliveries, tab]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>

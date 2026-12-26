@@ -4,7 +4,7 @@ import * as Linking from 'expo-linking';
 import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -19,12 +19,14 @@ import { Colors } from '@/theme/tokens';
 void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const { isHydrating } = useApp();
+  const { isHydrating, initError, retryHydration } = useApp();
   const { ready } = useParcelkaroData();
   const [bypassOverlay, setBypassOverlay] = useState(false);
+  const splashHiddenRef = useRef(false);
 
-  useEffect(() => {
-    // Hand off immediately from the static native splash to the animated Parcelkaro launch screen.
+  const hideNativeSplashOnce = useCallback(() => {
+    if (splashHiddenRef.current) return;
+    splashHiddenRef.current = true;
     void SplashScreen.hideAsync();
   }, []);
 
@@ -45,10 +47,18 @@ function RootNavigator() {
     };
   }, []);
 
-  const initializing = (isHydrating || !ready) && !bypassOverlay;
+  const initializing = (isHydrating || !ready || Boolean(initError)) && !bypassOverlay;
+
+  // Hide the native splash only after the first branded JS screen (or ready destination)
+  // has actually completed its first layout — eliminating the blank white flash.
+  const handleRootLayout = useCallback(() => {
+    if (!initializing) {
+      hideNativeSplashOnce();
+    }
+  }, [hideNativeSplashOnce, initializing]);
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={handleRootLayout}>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -58,12 +68,19 @@ function RootNavigator() {
         }}
       />
       {initializing ? (
-        <View style={StyleSheet.absoluteFill}>
+        <View style={[StyleSheet.absoluteFill, styles.overlayBg]}>
           <BrandedSplashScreen
             message="Preparing your journey..."
-            onRetry={() => router.replace(ROUTES.root)}
+            subtitle="Getting everything ready for you."
+            errorMessage={initError}
+            onLayout={hideNativeSplashOnce}
+            onRetry={() => {
+              setBypassOverlay(false);
+              void retryHydration();
+            }}
             onFallbackToAuth={() => {
               setBypassOverlay(true);
+              hideNativeSplashOnce();
               router.replace(ROUTES.auth);
             }}
           />
@@ -90,6 +107,9 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    backgroundColor: Colors.background,
+  },
+  overlayBg: {
     backgroundColor: Colors.background,
   },
 });

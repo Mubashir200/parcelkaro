@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton, AppCard, ChipSelector, EmptyState, ParcelCard } from '@/components';
-import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Spacing, Typography } from '@/theme/tokens';
 import type { ParcelStatus } from '@/types/models';
@@ -22,16 +21,14 @@ const FILTERS: readonly { value: FilterKey; label: string }[] = [
 ];
 
 export default function SenderParcelsScreen() {
-  const { appMode } = useApp();
-  const { store } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const { store, backendStatus } = useParcelkaroData();
   const [filter, setFilter] = useState<FilterKey>('all');
 
   const filtered = useMemo(() => {
-    const base = isDemo ? store.parcels : [];
+    const base = backendStatus === 'live_connected' ? store.parcels : [];
     if (filter === 'all') return base;
     return base.filter((p) => p.status === filter);
-  }, [filter, isDemo, store.parcels]);
+  }, [backendStatus, filter, store.parcels]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -56,7 +53,7 @@ export default function SenderParcelsScreen() {
               title="No parcels found"
               description={
                 filter === 'all'
-                  ? 'Book your first parcel to track it end to end.'
+                  ? 'No parcels yet. Book your first delivery.'
                   : `No parcels currently in "${filter.replace('_', ' ')}" state.`
               }
               actionLabel="Book a Parcel"

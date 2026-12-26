@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Image,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -20,6 +27,8 @@ interface BrandedSplashScreenProps {
   message?: string;
   subtitle?: string;
   timeoutMs?: number;
+  errorMessage?: string | null;
+  onLayout?: (event: LayoutChangeEvent) => void;
   onRetry?: () => void;
   onFallbackToAuth?: () => void;
 }
@@ -78,6 +87,8 @@ export function BrandedSplashScreen({
   message = 'Preparing your journey...',
   subtitle = 'Getting everything ready for you.',
   timeoutMs = 8000,
+  errorMessage = null,
+  onLayout,
   onRetry,
   onFallbackToAuth,
 }: BrandedSplashScreenProps) {
@@ -102,12 +113,12 @@ export function BrandedSplashScreen({
   }, []);
 
   useEffect(() => {
-    if (timeoutMs <= 0) return;
+    if (timeoutMs <= 0 || errorMessage) return;
     const timer = setTimeout(() => {
       setTimedOut(true);
     }, timeoutMs);
     return () => clearTimeout(timer);
-  }, [timeoutMs]);
+  }, [errorMessage, timeoutMs]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -147,8 +158,10 @@ export function BrandedSplashScreen({
     transform: [{ translateX: barX.value }],
   }));
 
+  const showRecovery = Boolean(errorMessage) || timedOut;
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']} onLayout={onLayout}>
       <View style={styles.bgCircleTop} />
       <View style={styles.bgCircleBottom} />
 
@@ -171,12 +184,14 @@ export function BrandedSplashScreen({
       </View>
 
       <View style={styles.footer}>
-        {timedOut ? (
+        {showRecovery ? (
           <View style={styles.recoveryCard}>
-            <Text style={styles.recoveryTitle}>Taking longer than expected</Text>
+            <Text style={styles.recoveryTitle}>
+              {errorMessage ? 'Could not finish loading' : 'Taking longer than expected'}
+            </Text>
             <Text style={styles.recoveryText}>
-              We could not finish connecting to your session yet. You can retry or continue to
-              Sign In.
+              {errorMessage ??
+                'We could not finish connecting to your session yet. You can retry or continue to Sign In.'}
             </Text>
             <View style={styles.recoveryBtns}>
               {onRetry ? (

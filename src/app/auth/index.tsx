@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton, AppCard, AppInput, AppModal, DevModeBanner, GoogleAuthButton } from '@/components';
 import { BrandAssets } from '@/constants/assets';
-import { ENV_CONFIG, isGoogleSignInReady, isSupabaseConfigured } from '@/constants/config';
+import { isGoogleSignInReady, isSupabaseConfigured } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import {
@@ -27,7 +27,7 @@ import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 import { validateEmail, validatePassword } from '@/utils/validation';
 
 export default function SignInScreen() {
-  const { startDemoSession, refreshLiveProfile } = useApp();
+  const { refreshLiveProfile } = useApp();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +36,6 @@ export default function SignInScreen() {
   const [formError, setFormError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
 
   const [resetOpen, setResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
@@ -87,17 +86,6 @@ export default function SignInScreen() {
       router.replace(ROUTES.root);
     } finally {
       setGoogleLoading(false);
-    }
-  };
-
-  const handleDemoMode = async () => {
-    setFormError(undefined);
-    setDemoLoading(true);
-    try {
-      await startDemoSession('Demo Traveller / Sender', 'demo@parcelkaro.local');
-      router.replace('/role-selection');
-    } finally {
-      setDemoLoading(false);
     }
   };
 
@@ -158,8 +146,7 @@ export default function SignInScreen() {
               <Ionicons name="information-circle-outline" size={18} color="#92400E" />
               <Text style={styles.configNoticeText}>
                 Live Supabase keys are not set in <Text style={styles.mono}>.env</Text> yet. Live
-                email login is disabled until connected—you can explore the flow using Demo Mode
-                below.
+                email login is disabled until connected.
               </Text>
             </View>
           ) : null}
@@ -222,7 +209,7 @@ export default function SignInScreen() {
               label="Continue with Email"
               onPress={() => void handleSignIn()}
               loading={submitting}
-              disabled={googleLoading || demoLoading}
+              disabled={googleLoading}
               testID="signin-email-button"
             />
 
@@ -235,7 +222,7 @@ export default function SignInScreen() {
               <GoogleAuthButton
                 onPress={() => void handleGoogleSignIn()}
                 loading={googleLoading}
-                disabled={submitting || demoLoading}
+                disabled={submitting}
                 pendingConfig={!isGoogleSignInReady}
               />
             </View>
@@ -251,28 +238,6 @@ export default function SignInScreen() {
               </Pressable>
             </View>
           </AppCard>
-
-          {ENV_CONFIG.enableDemoMode ? (
-            <View style={styles.demoCard}>
-              <View style={styles.demoHeader}>
-                <Ionicons name="flask-outline" size={18} color="#B45309" />
-                <Text style={styles.demoTitle}>Demo Mode (Local Simulation)</Text>
-              </View>
-              <Text style={styles.demoDesc}>
-                Try Role Selection without a live Supabase account. Demo state is stored locally
-                and stays completely separate from real user data.
-              </Text>
-              <AppButton
-                label="Continue in Demo Mode"
-                variant="secondary"
-                size="md"
-                loading={demoLoading}
-                disabled={submitting || googleLoading}
-                onPress={() => void handleDemoMode()}
-                testID="signin-demo-button"
-              />
-            </View>
-          ) : null}
 
           {!isGoogleSignInReady ? (
             <Text style={styles.oauthFootnote}>

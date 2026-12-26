@@ -13,7 +13,8 @@ export const ENV_CONFIG = {
   supabaseUrl: rawSupabaseUrl,
   supabasePublishableKey: rawSupabaseKey,
   googleOAuthEnabled: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ENABLED === 'true',
-  enableDemoMode: process.env.EXPO_PUBLIC_ENABLE_DEMO_MODE !== 'false',
+  // Demo Mode is disabled in the user-facing Parcelkaro application (v18).
+  enableDemoMode: false,
 } as const;
 
 function isPlaceholderValue(value: string): boolean {

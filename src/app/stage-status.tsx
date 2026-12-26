@@ -4,7 +4,7 @@ import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton, AppCard, DevModeBanner, StatusBadge } from '@/components';
+import { AppButton, AppCard, StatusBadge } from '@/components';
 import { FeatureAssets, OnboardingAssets } from '@/constants/assets';
 import { useApp } from '@/contexts/AppContext';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
@@ -23,7 +23,6 @@ const STAGE_ITEMS = [
 
 export default function StageStatusScreen() {
   const {
-    appMode,
     displayName,
     displayEmail,
     selectedRole,
@@ -46,15 +45,11 @@ export default function StageStatusScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.badgeRow}>
-          {appMode === 'demo' ? (
-            <DevModeBanner modeLabel="Demo Mode · Local Simulation" tone="demo" />
-          ) : (
-            <StatusBadge
-              label={supabaseReady ? 'Live Supabase Session' : 'Live Mode Pending Config'}
-              tone="success"
-              iconName="shield-checkmark"
-            />
-          )}
+          <StatusBadge
+            label={supabaseReady ? 'Live Supabase Session' : 'Live Mode Pending Config'}
+            tone={supabaseReady ? 'success' : 'warning'}
+            iconName="shield-checkmark"
+          />
         </View>
 
         <View style={styles.hero}>
@@ -84,10 +79,7 @@ export default function StageStatusScreen() {
           </View>
           <View style={styles.row}>
             <Text style={styles.key}>Mode</Text>
-            <StatusBadge
-              label={appMode === 'demo' ? 'Demo (Local)' : 'Live (Supabase)'}
-              tone={appMode === 'demo' ? 'orange' : 'success'}
-            />
+            <StatusBadge label="Live (Supabase)" tone="success" />
           </View>
           <View style={styles.row}>
             <Text style={styles.key}>Role</Text>

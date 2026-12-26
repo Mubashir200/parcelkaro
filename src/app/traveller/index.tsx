@@ -24,45 +24,46 @@ import { formatINR } from '@/services/pricingService';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
 
 export default function TravellerHomeScreen() {
-  const { appMode, displayName } = useApp();
+  const { displayName, profileLoadError, travellerStatus } = useApp();
   const {
     store,
     travellerProfile,
     userAvatarUri,
     unreadNotificationsCount,
+    backendStatus,
+    backendNotice,
     toggleTravellerAvailability,
   } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
   const [availNotice, setAvailNotice] = useState<string | undefined>();
 
-  const availableParcels = isDemo
+  const liveReady = backendStatus === 'live_connected';
+  const availableParcels = liveReady
     ? store.parcels.filter(
         (p) => p.status === 'pending' && !store.declinedParcelIds.includes(p.id),
       )
     : [];
 
-  const activeDeliveries = isDemo
+  const activeDeliveries = liveReady
     ? store.deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'cancelled')
     : [];
-  const completedDeliveries = isDemo
+  const completedDeliveries = liveReady
     ? store.deliveries.filter((d) => d.status === 'delivered')
     : [];
-  const upcomingTrip = isDemo ? store.trips.find((t) => t.status === 'active') : undefined;
+  const upcomingTrip = liveReady ? store.trips.find((t) => t.status === 'active') : undefined;
 
   const todayPrefix = new Date().toISOString().slice(0, 10);
-  const todayDemoEarnings = completedDeliveries
+  const todayEarnings = completedDeliveries
     .filter((d) => (d.completedAt ?? d.updatedAt).slice(0, 10) === todayPrefix)
     .reduce((sum, d) => sum + d.earningsAmount, 0);
-  const monthlyDemoEarnings = completedDeliveries.reduce((sum, d) => sum + d.earningsAmount, 0);
+  const monthlyEarnings = completedDeliveries.reduce((sum, d) => sum + d.earningsAmount, 0);
 
   const firstName = (travellerProfile.fullName || displayName || 'Traveller').split(' ')[0];
   const activeDelivery = activeDeliveries[0];
 
-  const kycBadgeLabel = isDemo
-    ? travellerProfile.kyc.status === 'completed_demo'
-      ? 'DEMO TRAVELLER · Simulated KYC Done'
-      : `DEMO TRAVELLER · KYC ${travellerProfile.kyc.status.replace('_', ' ')}`
-    : 'Live Traveller · Verification Pending';
+  const kycBadgeLabel =
+    travellerStatus === 'approved'
+      ? 'Verified Traveller'
+      : 'Live Traveller · Verification Pending';
 
   const handleToggleAvail = async () => {
     setAvailNotice(undefined);
@@ -115,10 +116,17 @@ export default function TravellerHomeScreen() {
         <View style={styles.statusRow}>
           <StatusBadge
             label={kycBadgeLabel}
-            tone={isDemo ? 'orange' : 'warning'}
-            iconName={isDemo ? 'flask-outline' : 'shield-outline'}
+            tone={travellerStatus === 'approved' ? 'success' : 'warning'}
+            iconName={travellerStatus === 'approved' ? 'shield-checkmark' : 'shield-outline'}
           />
         </View>
+
+        {backendNotice || profileLoadError ? (
+          <View style={styles.setupBanner}>
+            <Ionicons name="cloud-offline-outline" size={16} color="#92400E" />
+            <Text style={styles.setupBannerText}>{profileLoadError ?? backendNotice}</Text>
+          </View>
+        ) : null}
 
         {/* Travel Route / Upcoming Trip Card */}
         {upcomingTrip ? (
@@ -128,7 +136,7 @@ export default function TravellerHomeScreen() {
               destinationCity={upcomingTrip.destinationCity}
               originCoords={upcomingTrip.originCoords}
               destinationCoords={upcomingTrip.destinationCoords}
-              isDemo={isDemo}
+              isDemo={false}
               label={`UPCOMING TRIP · ${upcomingTrip.travelMode.toUpperCase()}`}
             />
             <View style={styles.tripFooter}>
@@ -172,18 +180,16 @@ export default function TravellerHomeScreen() {
         <AppCard style={styles.availCard}>
           <ToggleRow
             title={
-              isDemo
-                ? travellerProfile.available
-                  ? 'Available for Demo Parcels'
-                  : 'Unavailable (Paused)'
+              travellerStatus === 'approved'
+                ? 'Available for Deliveries'
                 : 'Unavailable (Pending KYC)'
             }
             subtitle={
-              isDemo
-                ? 'Control your simulated parcel visibility.'
+              travellerStatus === 'approved'
+                ? 'Toggle your live parcel request visibility.'
                 : 'Real assignments require server-side KYC approval.'
             }
-            value={isDemo ? travellerProfile.available : false}
+            value={travellerStatus === 'approved' ? travellerProfile.available : false}
             onValueChange={() => void handleToggleAvail()}
           />
           {availNotice ? <Text style={styles.notice}>{availNotice}</Text> : null}
@@ -192,19 +198,19 @@ export default function TravellerHomeScreen() {
         {/* Refined Compact Earnings Summary */}
         <View style={styles.earnCard}>
           <View style={styles.earnHead}>
-            <Text style={styles.earnTag}>DEMO EARNINGS · NOT REAL MONEY</Text>
+            <Text style={styles.earnTag}>EARNINGS · PAYOUT INTEGRATION PENDING</Text>
             <Pressable onPress={() => router.push(ROUTES.travellerEarnings)}>
               <Text style={styles.earnLink}>Details</Text>
             </Pressable>
           </View>
           <View style={styles.earnRow}>
             <View style={styles.earnCol}>
-              <Text style={styles.earnVal}>{formatINR(todayDemoEarnings)}</Text>
+              <Text style={styles.earnVal}>{formatINR(todayEarnings)}</Text>
               <Text style={styles.earnLbl}>Today</Text>
             </View>
             <View style={styles.earnDivider} />
             <View style={styles.earnCol}>
-              <Text style={styles.earnVal}>{formatINR(monthlyDemoEarnings)}</Text>
+              <Text style={styles.earnVal}>{formatINR(monthlyEarnings)}</Text>
               <Text style={styles.earnLbl}>Monthly</Text>
             </View>
             <View style={styles.earnDivider} />
@@ -268,11 +274,7 @@ export default function TravellerHomeScreen() {
             <EmptyState
               iconName="cube-outline"
               title="No matching parcels right now"
-              description={
-                isDemo
-                  ? 'Book a demo parcel in Sender Mode and it appears right here!'
-                  : 'Live eligible parcel requests will appear after verification and backend setup.'
-              }
+              description="No matching parcel requests available right now."
               actionLabel="Add a Trip"
               onAction={() => router.push(ROUTES.travellerAddTrip)}
             />
@@ -336,6 +338,17 @@ const styles = StyleSheet.create({
   },
   badgeDotText: { color: Colors.white, fontSize: 10, fontWeight: '800' },
   statusRow: { alignItems: 'flex-start' },
+  setupBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    backgroundColor: Colors.warningSoft,
+    borderWidth: 1,
+    borderColor: '#F6D38A',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+  },
+  setupBannerText: { flex: 1, ...Typography.caption, color: '#92400E' },
   tripWrap: { gap: Spacing.xs },
   tripFooter: {
     flexDirection: 'row',

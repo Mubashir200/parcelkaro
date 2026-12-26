@@ -207,7 +207,7 @@ export default function AddTripWizard() {
 
           {step === 7 ? (
             <AppCard style={styles.gapMd}>
-              <Text style={styles.muted}>Suggested carrying fee is indicative for Demo Mode only. No earnings are guaranteed.</Text>
+              <Text style={styles.muted}>Suggested carrying fee is indicative only. Final payout settlement requires payment gateway integration.</Text>
               <ChipSelector
                 options={['180', '280', '400', '550'].map((v) => ({ value: v, label: `₹${v}` }))}
                 selected={[fee]}

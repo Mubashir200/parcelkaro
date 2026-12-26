@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton, DevModeBanner, StatusBadge } from '@/components';
+import { AppButton, StatusBadge } from '@/components';
 import { OnboardingAssets } from '@/constants/assets';
 import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
@@ -51,7 +51,7 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
 ];
 
 export default function RoleSelectionScreen() {
-  const { appMode, displayName, selectedRole, selectRole, signOut } = useApp();
+  const { displayName, selectedRole, selectRole, signOut } = useApp();
   const { senderProfile, travellerProfile } = useParcelkaroData();
   const [picked, setPicked] = useState<UserRole | null>(selectedRole);
   const [saving, setSaving] = useState(false);
@@ -75,10 +75,6 @@ export default function RoleSelectionScreen() {
         router.replace(ROUTES.travellerSetup);
         return;
       }
-      if (appMode === 'demo' && travellerProfile.kyc.status === 'not_started') {
-        router.replace(ROUTES.travellerKyc);
-        return;
-      }
       router.replace(ROUTES.travellerHome);
     } finally {
       setSaving(false);
@@ -97,11 +93,7 @@ export default function RoleSelectionScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topRow}>
-          {appMode === 'demo' ? (
-            <DevModeBanner modeLabel="Demo Mode · Local Only" tone="demo" />
-          ) : (
-            <StatusBadge label="Live Account" tone="success" iconName="shield-checkmark" />
-          )}
+          <StatusBadge label="Live Account" tone="success" iconName="shield-checkmark" />
         </View>
 
         <View style={styles.headerBlock}>

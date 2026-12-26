@@ -5,23 +5,22 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
-import { ENV_CONFIG, isSupabaseConfigured } from '@/constants/config';
+import { isSupabaseConfigured } from '@/constants/config';
 import { supabase } from '@/lib/supabase';
 import {
-  fetchUserProfile,
+  fetchUserProfileWithStatus,
   getActiveLiveSession,
   persistLiveRoleSelection,
   signOutLive,
 } from '@/services/authService';
 import {
   clearDemoSession,
-  getDemoSession,
   getOnboardingCompleted,
   getSavedLiveRole,
-  saveDemoSession,
   saveLiveRolePreference,
   setOnboardingCompleted,
 } from '@/services/storageService';
@@ -35,6 +34,9 @@ import type {
 
 interface AppContextValue {
   isHydrating: boolean;
+  initError: string | null;
+  profileLoadedFromDb: boolean;
+  profileLoadError: string | null;
   onboardingCompleted: boolean;
   appMode: AppMode | null;
   liveSession: Session | null;
@@ -46,9 +48,9 @@ interface AppContextValue {
   displayEmail: string;
   isAuthenticated: boolean;
   supabaseReady: boolean;
+  retryHydration: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
   refreshLiveProfile: (sessionOverride?: Session | null) => Promise<void>;
-  startDemoSession: (fullName?: string, email?: string) => Promise<void>;
   selectRole: (role: UserRole) => Promise<{ ok: boolean; warning?: string }>;
   signOut: () => Promise<void>;
 }
@@ -57,57 +59,110 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isHydrating, setIsHydrating] = useState(true);
+  const [initError, setInitError] = useState<string | null>(null);
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [liveSession, setLiveSession] = useState<Session | null>(null);
   const [liveProfile, setLiveProfile] = useState<LiveProfile | null>(null);
+  const [profileLoadedFromDb, setProfileLoadedFromDb] = useState(false);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
   const [localLiveRole, setLocalLiveRole] = useState<UserRole | null>(null);
-  const [demoSession, setDemoSession] = useState<DemoSession | null>(null);
+  const hydratingRef = useRef(false);
 
   const loadLiveProfile = useCallback(async (session: Session | null) => {
     if (!session?.user) {
       setLiveProfile(null);
+      setProfileLoadedFromDb(false);
+      setProfileLoadError(null);
       setLocalLiveRole(null);
       return;
     }
-    const [profile, savedRole] = await Promise.all([
-      fetchUserProfile(session.user),
+    const [result, savedRole] = await Promise.all([
+      fetchUserProfileWithStatus(session.user),
       getSavedLiveRole(session.user.id),
     ]);
-    setLiveProfile(profile);
-    setLocalLiveRole(profile.role ?? savedRole);
+    setLiveProfile(result.profile);
+    setProfileLoadedFromDb(result.loadedFromDb);
+    setProfileLoadError(result.error ?? null);
+    setLocalLiveRole(result.profile.role ?? savedRole);
   }, []);
+
+  const runHydration = useCallback(async () => {
+    if (hydratingRef.current) return;
+    hydratingRef.current = true;
+    try {
+      // Remove any legacy demo session key selectively without touching unrelated storage.
+      void clearDemoSession();
+
+      const [onboarded, existingLive] = await Promise.all([
+        getOnboardingCompleted(),
+        getActiveLiveSession(),
+      ]);
+
+      setOnboardingDone(onboarded);
+      setLiveSession(existingLive);
+      if (existingLive) {
+        await loadLiveProfile(existingLive);
+      } else {
+        setLiveProfile(null);
+        setProfileLoadedFromDb(false);
+        setProfileLoadError(null);
+        setLocalLiveRole(null);
+      }
+      setInitError(null);
+    } catch (err) {
+      setInitError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to restore your Parcelkaro session. Please try again.',
+      );
+    } finally {
+      hydratingRef.current = false;
+      setIsHydrating(false);
+    }
+  }, [loadLiveProfile]);
+
+  const hydrate = useCallback(async () => {
+    setInitError(null);
+    setIsHydrating(true);
+    await runHydration();
+  }, [runHydration]);
 
   useEffect(() => {
     let active = true;
-
-    async function hydrate() {
+    async function initialHydrate() {
+      if (hydratingRef.current) return;
+      hydratingRef.current = true;
       try {
-        const [onboarded, existingDemo, existingLive] = await Promise.all([
+        void clearDemoSession();
+        const [onboarded, existingLive] = await Promise.all([
           getOnboardingCompleted(),
-          ENV_CONFIG.enableDemoMode ? getDemoSession() : Promise.resolve(null),
           getActiveLiveSession(),
         ]);
-
         if (!active) return;
-
         setOnboardingDone(onboarded);
         setLiveSession(existingLive);
         if (existingLive) {
-          // Never mix live and demo sessions
-          setDemoSession(null);
           await loadLiveProfile(existingLive);
         } else {
-          setDemoSession(existingDemo);
+          setLiveProfile(null);
+          setProfileLoadedFromDb(false);
+          setProfileLoadError(null);
+          setLocalLiveRole(null);
         }
+        setInitError(null);
+      } catch (err) {
+        if (!active) return;
+        setInitError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to restore your Parcelkaro session. Please try again.',
+        );
       } finally {
-        if (active) {
-          setIsHydrating(false);
-        }
+        hydratingRef.current = false;
+        if (active) setIsHydrating(false);
       }
     }
-
-    void hydrate();
-
+    void initialHydrate();
     return () => {
       active = false;
     };
@@ -119,11 +174,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setLiveSession(nextSession);
       if (nextSession) {
-        setDemoSession(null);
         void clearDemoSession();
         void loadLiveProfile(nextSession);
       } else {
         setLiveProfile(null);
+        setProfileLoadedFromDb(false);
+        setProfileLoadError(null);
         setLocalLiveRole(null);
       }
     });
@@ -146,127 +202,95 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [liveSession, loadLiveProfile],
   );
 
-  const startDemoSession = useCallback(async (fullName?: string, email?: string) => {
-    if (!ENV_CONFIG.enableDemoMode) return;
-    if (liveSession) {
-      await signOutLive();
-      setLiveSession(null);
-      setLiveProfile(null);
-      setLocalLiveRole(null);
-    }
-
-    const session: DemoSession = {
-      id: `demo-${Date.now()}`,
-      fullName: fullName?.trim() || 'Demo User',
-      email: email?.trim().toLowerCase() || 'demo@parcelkaro.local',
-      role: null,
-      travellerStatus: 'not_started',
-      createdAt: new Date().toISOString(),
-    };
-
-    await saveDemoSession(session);
-    await setOnboardingCompleted(true);
-    setOnboardingDone(true);
-    setDemoSession(session);
-  }, [liveSession]);
-
   const selectRole = useCallback(
     async (role: UserRole): Promise<{ ok: boolean; warning?: string }> => {
-      if (liveSession?.user) {
-        await saveLiveRolePreference(liveSession.user.id, role);
-        setLocalLiveRole(role);
-        setLiveProfile((prev) => (prev ? { ...prev, role } : prev));
-
-        const result = await persistLiveRoleSelection(liveSession.user.id, role);
-        if (!result.ok) {
-          return {
-            ok: true,
-            warning:
-              'Role saved locally on this device. Connect/apply the Supabase profiles migration to sync it to your server account.',
-          };
-        }
-        return { ok: true };
+      if (!liveSession?.user) {
+        return { ok: false, warning: 'Please sign in before selecting a role.' };
       }
 
-      if (demoSession) {
-        const updated: DemoSession = {
-          ...demoSession,
-          role,
+      await saveLiveRolePreference(liveSession.user.id, role);
+      setLocalLiveRole(role);
+      setLiveProfile((prev) => (prev ? { ...prev, role } : prev));
+
+      const result = await persistLiveRoleSelection(liveSession.user.id, role);
+      if (!result.ok) {
+        return {
+          ok: true,
+          warning:
+            'Role saved on this device. Ensure your Supabase profiles table allows role updates to sync across devices.',
         };
-        await saveDemoSession(updated);
-        setDemoSession(updated);
-        return { ok: true };
       }
-
-      return { ok: false, warning: 'Please sign in before selecting a role.' };
+      return { ok: true };
     },
-    [demoSession, liveSession],
+    [liveSession],
   );
 
   const signOut = useCallback(async () => {
-    // Explicit logout strictly clears session state and resets onboarding to Screen 1,
+    // Explicit logout clears auth session state and resets onboarding to Screen 1,
     // without calling AsyncStorage.clear() so unrelated local state stays safe.
     if (liveSession) {
       await signOutLive();
       setLiveSession(null);
       setLiveProfile(null);
+      setProfileLoadedFromDb(false);
+      setProfileLoadError(null);
       setLocalLiveRole(null);
     }
-    if (demoSession) {
-      await clearDemoSession();
-      setDemoSession(null);
-    }
+    await clearDemoSession();
     await setOnboardingCompleted(false);
     setOnboardingDone(false);
-  }, [demoSession, liveSession]);
+  }, [liveSession]);
 
   const value = useMemo<AppContextValue>(() => {
-    const appMode: AppMode | null = liveSession ? 'live' : demoSession ? 'demo' : null;
-    const isAuthenticated = Boolean(liveSession || demoSession);
+    const appMode: AppMode | null = liveSession ? 'live' : null;
+    const isAuthenticated = Boolean(liveSession);
     const selectedRole: UserRole | null = liveSession
       ? liveProfile?.role ?? localLiveRole
-      : demoSession?.role ?? null;
+      : null;
     const travellerStatus: TravellerApprovalStatus = liveSession
       ? liveProfile?.travellerApprovalStatus ?? 'not_started'
-      : demoSession?.travellerStatus ?? 'not_started';
+      : 'not_started';
     const displayName = liveSession
       ? liveProfile?.fullName ?? liveSession.user.email ?? 'Parcelkaro User'
-      : demoSession?.fullName ?? '';
-    const displayEmail = liveSession
-      ? liveSession.user.email ?? ''
-      : demoSession?.email ?? '';
+      : '';
+    const displayEmail = liveSession ? liveSession.user.email ?? '' : '';
 
     return {
       isHydrating,
+      initError,
+      profileLoadedFromDb,
+      profileLoadError,
       onboardingCompleted: onboardingDone,
       appMode,
       liveSession,
       liveProfile,
-      demoSession,
+      demoSession: null,
       selectedRole,
       travellerStatus,
       displayName,
       displayEmail,
       isAuthenticated,
       supabaseReady: isSupabaseConfigured,
+      retryHydration: hydrate,
       completeOnboarding,
       refreshLiveProfile,
-      startDemoSession,
       selectRole,
       signOut,
     };
   }, [
     completeOnboarding,
-    demoSession,
+    hydrate,
+    initError,
     isHydrating,
     liveProfile,
     liveSession,
     localLiveRole,
     onboardingDone,
+    profileLoadError,
+    profileLoadedFromDb,
     refreshLiveProfile,
     selectRole,
     signOut,
-    startDemoSession,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

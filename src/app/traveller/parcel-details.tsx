@@ -19,9 +19,9 @@ import { Colors, Spacing, Typography } from '@/theme/tokens';
 
 export default function TravellerParcelDetailsScreen() {
   const { parcelId } = useLocalSearchParams<{ parcelId?: string }>();
-  const { appMode } = useApp();
-  const { store, acceptParcelDelivery, declineParcel } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const { store, backendStatus, acceptParcelDelivery, declineParcel } = useParcelkaroData();
+  const { travellerStatus } = useApp();
+  const canAcceptLive = backendStatus === 'live_connected' && travellerStatus === 'approved';
 
   const parcel = store.parcels.find((p) => p.id === parcelId);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -73,7 +73,7 @@ export default function TravellerParcelDetailsScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <AppHeader
         title={parcel.reference}
-        subtitle={isDemo ? 'Demo Parcel Offer' : 'Parcel Request'}
+        subtitle="Parcel Request"
         onBack={() => router.back()}
       />
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -82,7 +82,7 @@ export default function TravellerParcelDetailsScreen() {
             <Text style={styles.route}>
               {parcel.pickupAddress.city} → {parcel.destinationAddress.city}
             </Text>
-            <StatusBadge label="DEMO OFFER" tone="orange" />
+            <StatusBadge label={alreadyTaken ? 'CLOSED' : 'OPEN'} tone="purple" />
           </View>
           <Text style={styles.muted}>Sender: {parcel.senderName}</Text>
           <Text style={styles.muted}>
@@ -104,7 +104,7 @@ export default function TravellerParcelDetailsScreen() {
           destinationCity={parcel.destinationAddress.city}
           originCoords={parcel.pickupAddress.coordinates}
           destinationCoords={parcel.destinationAddress.coordinates}
-          isDemo={isDemo}
+          isDemo={false}
         />
 
         <PriceSummaryCard price={parcel.price} showTravellerPayout />
@@ -113,8 +113,14 @@ export default function TravellerParcelDetailsScreen() {
 
         <View style={styles.actions}>
           <AppButton
-            label={alreadyTaken ? 'Already Matched / Closed' : 'Accept Demo Delivery'}
-            disabled={alreadyTaken || !isDemo}
+            label={
+              alreadyTaken
+                ? 'Already Matched / Closed'
+                : canAcceptLive
+                  ? 'Accept Delivery'
+                  : 'Verification & Backend Required'
+            }
+            disabled={alreadyTaken || !canAcceptLive}
             onPress={() => setConfirmOpen(true)}
           />
           {!alreadyTaken ? (
@@ -130,8 +136,8 @@ export default function TravellerParcelDetailsScreen() {
 
       <ConfirmationModal
         visible={confirmOpen}
-        title="Accept Demo Delivery?"
-        description={`Confirm accepting ${parcel.reference}. This immediately updates the Sender's tracking screen to "Matched" in the shared Demo store.`}
+        title="Accept Delivery?"
+        description={`Confirm accepting ${parcel.reference}.`}
         confirmLabel="Yes, Accept Delivery"
         loading={busy}
         onConfirm={() => void handleAccept()}

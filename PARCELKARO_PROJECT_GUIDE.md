@@ -12,7 +12,7 @@
 - **URL Scheme:** `parcelkaro`
 - **Auth Callback Deep Link:** `parcelkaro://auth/callback`
 - **Repository:** `https://github.com/Mubashir200/parcelkaro.git` (`main` branch, tags `v1`–`v17`)
-- **Current Status:** All 7 core application phases, routing fixes, Supabase PKCE/OAuth foundation, profile photo editing, Traveller dashboard redesign, native splash + loading screen, Windows CMake/Ninja Android build fixes, UI polish (Intro Wizard, `DateOfBirthPicker`, `OtpVerifiedCard`, tablet responsiveness, card memoization), and APK size audit are complete. **Real payment gateway integration (e.g. Razorpay) is intentionally deferred to the final milestone.**
+- **Current Status (`v18`):** All 7 core phases, routing fixes, Supabase PKCE/OAuth, profile photo editing, Traveller dashboard redesign, native→JS splash `onLayout` handoff fix, **Demo Mode & fictional seed-data removal**, live schema read-only inspection, Windows CMake/Ninja fixes, R8 + release resource shrinking + GIF-off config, and release checklist are complete. **Preserved as requested:** current OTP wizard UI (SMS provider pending) and payment UI/service (Razorpay deferred to final milestone).
 
 ### Technology Stack (Pinned Versions from `package.json`)
 
@@ -205,39 +205,53 @@ Root `_layout.tsx` uses automatic route discovery (no redundant manual `<Stack.S
 
 ---
 
-## G. Demo Mode vs Live Mode
+## G. Demo Removal & Honest Live Status (`v18`)
 
-| Feature | Demo Mode (Local AsyncStorage) | Live Mode (Supabase) |
-| --- | --- | --- |
-| Authentication | Local `DemoSession` (isolated) | Real Supabase Auth (Email + Google PKCE + Password Reset) |
-| User Profile & Avatar | Local `demoStore` + `demoAvatarUri` | `public.profiles` + private `avatars` Storage bucket *(after migrations)* |
-| Phone OTP | Explicitly simulated (`123456`) | UI ready; live SMS OTP provider not yet connected |
-| Traveller KYC | Explicitly simulated preview wizard | Blocked from accepting live parcels until server-side `approved` |
-| Parcel Booking / Trips | Stored in `@parcelkaro/demo_store_v1` | Requires migrations `0002` + `0003` approval before DB wiring |
-| Matching / Realtime | Local pub/sub (`realtimeService.ts`) | Not yet switched to Supabase Realtime channels |
-| Payments & Earnings | Simulated (`pending_demo`, `paymentService.ts`) | Deferred to final milestone (Razorpay) |
-| Admin Dashboard | Demo-only overview | Restricted; requires server-side admin role & RLS |
-| Reset Demo Data | Available inside Support / Demo controls | Never touches Supabase production rows |
+User-facing **Demo Mode** and automatic fictional sample seeding were **removed in `v18`**:
 
-**Safety guarantee:** Demo Mode **never** inserts into Supabase tables. Live Mode **never** treats simulated KYC as real identity verification.
+- Removed **"Continue in Demo Mode"** button, fake login flow, and `startDemoSession()` from `SignInScreen` / `AppContext`.
+- Disabled `ENV_CONFIG.enableDemoMode` (`false`).
+- Stripped automatic fictional data seeding (`Meera Nair`, `Rohan Sharma`, `Ananya Verma`, `Vikram Joshi`, `Arjun Reddy`, `Riya Kulkarni`, `PK-DEMO-*`, `TR-DEMO-*`, `DEMO-01-XX-1234`, `DEMO_TRAVELLER_MATCHES`) from `demoStore.ts`, `domain.ts`, and dashboards.
+- Added selective cleanup in `loadDemoStore()` (never calls `AsyncStorage.clear()`) to drop legacy pre-`v18` seeded records while preserving real user setup progress.
+- Removed user-facing Demo banners, Reset Demo buttons, and Demo Admin preview (`src/app/admin.tsx` now strictly shows Restricted Area).
+- Replaced silent profile-fetch fallbacks in `authService.ts` with `fetchUserProfileWithStatus()` exposing `loadedFromDb` and honest error messages.
+- **Intentionally retained internal code:**
+  - `src/services/demoStore.ts` (renamed/repurposed internally as an **empty** local store for wizard setup progress & saved addresses; zero fictional seeds).
+  - `src/services/paymentService.ts` & `src/app/payments.tsx` & `PriceSummaryCard.tsx` (preserved per request until Razorpay milestone).
+  - `DEMO_OTP_CODE` & Sender/Traveller OTP wizard steps (`OtpInput`, `OtpVerifiedCard`) (preserved per request until real SMS OTP provider is connected; **must not** be treated as real SMS verification in production).
+  - `src/services/realtimeService.ts` (internal event bus retained until Supabase Realtime channels are wired).
+  - `src/components/DevModeBanner.tsx` (kept in component library for optional dev-only debug headers).
+
+| Feature | Current Status (`v18`) |
+| --- | --- |
+| Email/Password Auth, Google PKCE, Password Reset | **Live** (Supabase Auth) |
+| Profile Fetch / Edit & Private Avatar Upload | **Live** (requires `profiles` columns / `avatars` bucket from `0003`) |
+| Sender & Traveller Setup Wizards | **Working** (local progress scoped to authenticated UID) |
+| Phone OTP Verification | **Preserved UI** (real SMS OTP provider pending) |
+| Traveller KYC Verification | **Pending** (real server-side KYC required before live delivery eligibility) |
+| Parcels, Trips, Deliveries, Tracking, Notifications | **Empty honest state** until missing Supabase tables (`0004`) are approved & wired |
+| Payments & Payouts | **Preserved UI** (Razorpay integration deferred to final milestone) |
+| Admin Dashboard | **Restricted** (not exposed in mobile app) |
 
 ---
 
 ## H. Database Architecture (Actual Inspected State)
 
-### Live Project Inspection (Read-Only)
+### Live Project Inspection (Read-Only, `2026-12-26`)
 
 - `GET /auth/v1/settings` → HTTP `200` (`email: true`, `google: true`, `phone: true`, `disableSignup: false`, `mailerAutoconfirm: false`).
-- `GET /rest/v1/profiles` (unauthenticated) → HTTP `401` (RLS protected / access restricted).
-- `GET /storage/v1/bucket` → HTTP `200`, `count: 0` (no public buckets exposed).
-- `GET /auth/v1/authorize?provider=google&redirect_to=parcelkaro://auth/callback` → HTTP `302` to `accounts.google.com` with `response_type=code` matching configured Web Client ID.
-- **No SQL migrations in `supabase/migrations/` have been executed against production yet.**
+- **Tables that ALREADY EXIST (HTTP `401` anon / RLS-protected):** `public.profiles`, `public.trips`, `public.payments`.
+- **Tables MISSING (HTTP `404` / `PGRST205`):** `public.sender_profiles`, `public.traveller_profiles`, `public.parcels`, `public.deliveries`, `public.tracking_events`, `public.notifications`, `public.saved_addresses`.
+- `GET /storage/v1/bucket` → HTTP `200`, `body=[]` (no public buckets exposed; confirm private `avatars` bucket in Dashboard).
+- `GET /auth/v1/authorize?provider=google&redirect_to=parcelkaro://auth/callback` → HTTP `302` to `accounts.google.com` matching configured Web Client ID.
+- **No SQL migrations in `supabase/migrations/` have been executed against production.**
 
 ### Prepared SQL Migrations (Review & Approve Explicitly Before Running)
 
-1. **`supabase/migrations/0001_initial_profiles.sql`** — Creates `public.profiles` (`id`, `full_name`, `email`, `phone`, `phone_verified`, `role`, `sender_setup_completed`, `traveller_setup_completed`, `traveller_approval_status`, `created_at`, `updated_at`), strict RLS preventing users from self-approving `traveller_approval_status`, `handle_new_user()` auth trigger, and `set_updated_at()` trigger.
-2. **`supabase/migrations/0002_full_schema_proposal.sql`** *(PROPOSAL)* — Additive tables: `sender_profiles`, `traveller_profiles`, `parcels`, `trips`, `tracking_events`, `notifications` with RLS enabled. Per-user granular SELECT/INSERT/UPDATE/DELETE policies must be added after inspecting any pre-existing production policies.
-3. **`supabase/migrations/0003_avatars_and_rpc_proposal.sql`** *(PROPOSAL)* — Adds nullable `avatar_path` column to `public.profiles`, creates private `avatars` Storage bucket (5 MB, jpeg/png/webp) with folder-scoped `<auth.uid()>/` RLS, and defines atomic `public.accept_parcel(p_parcel_id uuid)` RPC enforcing `traveller_approval_status = 'approved'`, sender != traveller, and `FOR UPDATE` row locking.
+1. **`supabase/migrations/0001_initial_profiles.sql`** — Original starter `profiles` DDL (note: `public.profiles` already exists in production — inspect columns/policies first!).
+2. **`supabase/migrations/0002_full_schema_proposal.sql`** — Earlier schema proposal (superseded by `0004`).
+3. **`supabase/migrations/0003_avatars_and_rpc_proposal.sql`** — Adds nullable `avatar_path` to `public.profiles`, creates private `avatars` Storage bucket (5 MB, jpeg/png/webp) with folder-scoped `<auth.uid()>/` RLS, and defines atomic `public.accept_parcel(p_parcel_id uuid)` RPC.
+4. **`supabase/migrations/0004_v18_live_schema_proposal.sql`** — *(v18, PROPOSAL ONLY)* Additive migration matching the actual read-only inspection (`sender_profiles`, `traveller_profiles`, `saved_addresses`, `parcels`, `deliveries`, `tracking_events`, `notifications`, indexes, and per-user RLS policies). Does **not** recreate or modify existing `public.trips` or `public.payments`.
 
 ---
 

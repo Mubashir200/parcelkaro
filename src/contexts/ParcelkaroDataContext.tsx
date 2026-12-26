@@ -10,6 +10,7 @@ import React, {
 
 import { DEMO_OTP_CODE, findCityCoords } from '@/constants/domain';
 import { useApp } from '@/contexts/AppContext';
+import { supabase } from '@/lib/supabase';
 import {
   loadDemoAvatarUri,
   removeDemoAvatarUri,
@@ -28,7 +29,6 @@ import {
   saveDemoStore,
 } from '@/services/demoStore';
 import { calculateDistanceKm } from '@/services/locationService';
-import { buildNotification } from '@/services/notificationService';
 import { emitDemoRealtime, subscribeDemoRealtime } from '@/services/realtimeService';
 import type {
   Address,
@@ -87,8 +87,12 @@ export interface CreateTripInput {
   notes: string;
 }
 
+export type BackendStatus = 'signed_out' | 'live_connected' | 'setup_required';
+
 interface ParcelkaroDataContextValue {
   ready: boolean;
+  backendStatus: BackendStatus;
+  backendNotice: string | null;
   store: DemoStoreState;
   senderProfile: SenderProfile;
   travellerProfile: TravellerProfile;
@@ -130,7 +134,7 @@ interface ParcelkaroDataContextValue {
 const ParcelkaroDataContext = createContext<ParcelkaroDataContextValue | undefined>(undefined);
 
 const EMPTY_STORE: DemoStoreState = {
-  version: 1,
+  version: 2,
   senderProfiles: {},
   travellerProfiles: {},
   parcels: [],
@@ -146,6 +150,8 @@ const EMPTY_STORE: DemoStoreState = {
 export function ParcelkaroDataProvider({ children }: { children: React.ReactNode }) {
   const { appMode, liveSession, liveProfile, demoSession, displayName, displayEmail, refreshLiveProfile } = useApp();
   const [ready, setReady] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>('signed_out');
+  const [backendNotice, setBackendNotice] = useState<string | null>(null);
   const [store, setStore] = useState<DemoStoreState>(EMPTY_STORE);
   const [userAvatarUri, setUserAvatarUri] = useState<string | null>(null);
   const [lastRealtimeEvent, setLastRealtimeEvent] = useState<RealtimeEvent | null>(null);
@@ -169,6 +175,58 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       active = false;
     };
   }, [appMode, liveProfile?.avatarPath]);
+
+  useEffect(() => {
+    let active = true;
+    async function probeBackend() {
+      if (!liveSession || !supabase) {
+        if (active) {
+          setBackendStatus('signed_out');
+          setBackendNotice(null);
+        }
+        return;
+      }
+
+      try {
+        const [parcelsProbe, notificationsProbe] = await Promise.all([
+          supabase.from('parcels').select('id').limit(1),
+          supabase.from('notifications').select('id').limit(1),
+        ]);
+        if (!active) return;
+
+        const missingTable =
+          Boolean(parcelsProbe.error && /PGRST205|does not exist|schema cache/i.test(`${parcelsProbe.error.code ?? ''} ${parcelsProbe.error.message}`)) ||
+          Boolean(notificationsProbe.error && /PGRST205|does not exist|schema cache/i.test(`${notificationsProbe.error.code ?? ''} ${notificationsProbe.error.message}`));
+
+        if (missingTable) {
+          setBackendStatus('setup_required');
+          setBackendNotice(
+            'Supabase tables for parcels, deliveries, and notifications are not deployed yet. Review and approve the additive migration proposal before live records can sync.',
+          );
+          return;
+        }
+
+        if (parcelsProbe.error || notificationsProbe.error) {
+          setBackendStatus('setup_required');
+          setBackendNotice(
+            'Live backend policies are still being configured. No fictional sample data is shown.',
+          );
+          return;
+        }
+
+        setBackendStatus('live_connected');
+        setBackendNotice(null);
+      } catch {
+        if (!active) return;
+        setBackendStatus('setup_required');
+        setBackendNotice('Could not verify live Supabase tables right now. Showing real empty state.');
+      }
+    }
+    void probeBackend();
+    return () => {
+      active = false;
+    };
+  }, [liveSession]);
 
   useEffect(() => {
     let active = true;
@@ -456,19 +514,27 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       if (bookingTokensRef.current.has(input.clientToken)) {
         return { ok: false, error: 'This booking has already been submitted.' };
       }
+
+      if (appMode === 'live' && backendStatus !== 'live_connected') {
+        return {
+          ok: false,
+          error:
+            'Live parcel booking requires the Supabase parcels table and RLS policies. Review and approve the additive migration proposal first — no fake booking was created.',
+        };
+      }
+
       bookingTokensRef.current.add(input.clientToken);
 
       const now = new Date().toISOString();
       const seq = String(Math.floor(1000 + Math.random() * 8999));
-      const parcelId = `demo-pcl-${Date.now()}`;
-      const reference = `PK-DEMO-${seq}`;
-      const isMatchedPreview = Boolean(input.preferredTravellerName);
+      const parcelId = `pcl-${Date.now()}`;
+      const reference = `PK-${seq}`;
 
       const parcel: Parcel = {
         id: parcelId,
         reference,
         senderId: activeUserId,
-        senderName: senderProfile.fullName || displayName || 'Demo Sender',
+        senderName: senderProfile.fullName || displayName || 'Sender',
         travellerId: null,
         travellerName: input.preferredTravellerName ?? null,
         travellerMode: null,
@@ -487,55 +553,34 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
         images: input.images,
         price: input.price,
         paymentStatus: 'pending_demo',
-        status: isMatchedPreview ? 'pending' : 'pending',
+        status: 'pending',
         pickupOtpDemo: DEMO_OTP_CODE,
         deliveryOtpDemo: DEMO_OTP_CODE,
         createdAt: now,
         updatedAt: now,
-        estimatedDelivery: 'Indicative Demo Estimate',
-        isDemo: true,
+        estimatedDelivery: 'Indicative Estimate',
+        isDemo: false,
       };
 
       const event = createTrackingEvent({
         parcelId,
         type: 'created',
-        title: 'Demo Booking Created',
+        title: 'Booking Created',
         description: `Booking ${reference} created (${input.pickupAddress.city} → ${input.destinationAddress.city}).`,
         locationLabel: input.pickupAddress.city,
-        isSimulated: true,
-      });
-
-      const senderNote = buildNotification({
-        userId: activeUserId,
-        roleScope: 'sender',
-        title: `Booking Confirmed: ${reference}`,
-        message: `${input.pickupAddress.city} → ${input.destinationAddress.city} · Waiting for a traveller (Demo).`,
-        type: 'booking',
-        relatedId: parcelId,
-        isSimulated: true,
-      });
-
-      const travellerNote = buildNotification({
-        userId: 'all',
-        roleScope: 'traveller',
-        title: 'New Demo Parcel Available',
-        message: `${input.pickupAddress.city} → ${input.destinationAddress.city} · ${input.weightKg} kg`,
-        type: 'booking',
-        relatedId: parcelId,
-        isSimulated: true,
+        isSimulated: false,
       });
 
       await commitStore((prev) => ({
         ...prev,
         parcels: [parcel, ...prev.parcels],
         trackingEvents: [event, ...prev.trackingEvents],
-        notifications: [senderNote, travellerNote, ...prev.notifications],
       }));
 
       emitDemoRealtime('parcel_created', parcelId);
       return { ok: true, parcel };
     },
-    [activeUserId, commitStore, displayName, senderProfile.fullName],
+    [activeUserId, appMode, backendStatus, commitStore, displayName, senderProfile.fullName],
   );
 
   const cancelParcel = useCallback(
@@ -566,6 +611,13 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
 
   const publishTrip = useCallback(
     async (input: CreateTripInput) => {
+      if (appMode === 'live' && backendStatus !== 'live_connected') {
+        return {
+          ok: false,
+          error:
+            'Live trip publishing requires verified Supabase trips schema & policies. No fictional trip was created.',
+        };
+      }
       const dep = new Date(input.departureIso).getTime();
       const arr = new Date(input.arrivalIso).getTime();
       if (!Number.isFinite(dep) || !Number.isFinite(arr) || arr <= dep) {
@@ -574,10 +626,10 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       const originCoords = findCityCoords(input.originCity);
       const destCoords = findCityCoords(input.destinationCity);
       const trip: Trip = {
-        id: `demo-trip-${Date.now()}`,
-        reference: `TR-DEMO-${Math.floor(100 + Math.random() * 899)}`,
+        id: `trip-${Date.now()}`,
+        reference: `TR-${Math.floor(100 + Math.random() * 899)}`,
         travellerId: activeUserId,
-        travellerName: travellerProfile.fullName || displayName || 'Demo Traveller',
+        travellerName: travellerProfile.fullName || displayName || 'Traveller',
         originCity: input.originCity,
         originAddress: input.originAddress,
         originCoords,
@@ -597,28 +649,17 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
         distanceKm: calculateDistanceKm(originCoords, destCoords),
         status: 'active',
         createdAt: new Date().toISOString(),
-        isDemo: true,
+        isDemo: false,
       };
-
-      const note = buildNotification({
-        userId: activeUserId,
-        roleScope: 'traveller',
-        title: `Demo Trip Published: ${trip.reference}`,
-        message: `${trip.originCity} → ${trip.destinationCity} (${trip.travelMode})`,
-        type: 'trip',
-        relatedId: trip.id,
-        isSimulated: true,
-      });
 
       await commitStore((prev) => ({
         ...prev,
         trips: [trip, ...prev.trips],
-        notifications: [note, ...prev.notifications],
       }));
       emitDemoRealtime('trip_published', trip.id);
       return { ok: true, trip };
     },
-    [activeUserId, commitStore, displayName, travellerProfile.fullName],
+    [activeUserId, appMode, backendStatus, commitStore, displayName, travellerProfile.fullName],
   );
 
   const acceptParcelDelivery = useCallback(
@@ -667,27 +708,7 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
         title: 'Traveller Matched (Demo)',
         description: `${delivery.travellerName} accepted ${target.reference}. Heading to pickup next.`,
         locationLabel: target.pickupAddress.city,
-        isSimulated: true,
-      });
-
-      const senderNote = buildNotification({
-        userId: target.senderId,
-        roleScope: 'sender',
-        title: `Traveller Matched: ${target.reference}`,
-        message: `${delivery.travellerName} accepted your demo booking.`,
-        type: 'match',
-        relatedId: target.id,
-        isSimulated: true,
-      });
-
-      const travellerNote = buildNotification({
-        userId: activeUserId,
-        roleScope: 'traveller',
-        title: `Delivery Accepted: ${target.reference}`,
-        message: `Pickup from ${target.pickupAddress.city}. Demo OTP: ${DEMO_OTP_CODE}.`,
-        type: 'match',
-        relatedId: target.id,
-        isSimulated: true,
+        isSimulated: false,
       });
 
       await commitStore((prev) => ({
@@ -706,7 +727,6 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
         ),
         deliveries: [delivery, ...prev.deliveries],
         trackingEvents: [evt, ...prev.trackingEvents],
-        notifications: [senderNote, travellerNote, ...prev.notifications],
       }));
 
       emitDemoRealtime('parcel_matched', parcelId);
@@ -761,29 +781,14 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       const evt = createTrackingEvent({
         parcelId: target.id,
         type: params.nextStatus,
-        title: titleMap[params.nextStatus] ?? 'Status Updated (Demo)',
+        title: titleMap[params.nextStatus] ?? 'Status Updated',
         description:
           params.note ?? `Parcel ${target.reference} moved to ${params.nextStatus.replace('_', ' ')}.`,
         locationLabel:
           params.nextStatus === 'arrived' || params.nextStatus === 'delivered'
             ? target.destinationAddress.city
             : target.pickupAddress.city,
-        isSimulated: true,
-      });
-
-      const senderNote = buildNotification({
-        userId: target.senderId,
-        roleScope: 'sender',
-        title: `${target.reference}: ${titleMap[params.nextStatus] ?? 'Updated'}`,
-        message: evt.description,
-        type:
-          params.nextStatus === 'delivered'
-            ? 'delivery'
-            : params.nextStatus === 'picked_up'
-              ? 'pickup'
-              : 'transit',
-        relatedId: target.id,
-        isSimulated: true,
+        isSimulated: false,
       });
 
       await commitStore((prev) => ({
@@ -796,7 +801,7 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
                 updatedAt: now,
                 estimatedDelivery:
                   params.nextStatus === 'delivered'
-                    ? 'Delivered (Demo)'
+                    ? 'Delivered'
                     : p.estimatedDelivery,
               }
             : p,
@@ -820,7 +825,6 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
             : d,
         ),
         trackingEvents: [evt, ...prev.trackingEvents],
-        notifications: [senderNote, ...prev.notifications],
       }));
 
       emitDemoRealtime('delivery_updated', target.id);
@@ -836,25 +840,12 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
         type: 'payment',
         title:
           record.status === 'paid_demo'
-            ? 'Demo Payment Recorded'
-            : 'Demo Payment Failed',
+            ? 'Payment Record Added (Pending Live Gateway)'
+            : 'Payment Attempt Failed',
         description:
           record.status === 'paid_demo'
-            ? `Simulated payment of ₹${record.amount} (${record.receiptNo}). No real money charged.`
-            : `Simulated payment attempt failed (${record.receiptNo}).`,
-        isSimulated: true,
-      });
-
-      const note = buildNotification({
-        userId: activeUserId,
-        roleScope: 'sender',
-        title:
-          record.status === 'paid_demo'
-            ? `Demo Payment Success: ${record.parcelReference}`
-            : `Demo Payment Failed: ${record.parcelReference}`,
-        message: `Receipt ${record.receiptNo} · Simulated only.`,
-        type: 'payment',
-        relatedId: record.parcelId,
+            ? `Payment record of ₹${record.amount} (${record.receiptNo}). Live payment gateway pending.`
+            : `Payment attempt failed (${record.receiptNo}).`,
         isSimulated: true,
       });
 
@@ -865,11 +856,10 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
           p.id === record.parcelId ? { ...p, paymentStatus: record.status } : p,
         ),
         trackingEvents: [evt, ...prev.trackingEvents],
-        notifications: [note, ...prev.notifications],
       }));
       emitDemoRealtime('payment_updated', record.parcelId);
     },
-    [activeUserId, commitStore],
+    [commitStore],
   );
 
   const markNotificationRead = useCallback(
@@ -948,6 +938,8 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
   const value = useMemo<ParcelkaroDataContextValue>(
     () => ({
       ready,
+      backendStatus,
+      backendNotice,
       store,
       senderProfile,
       travellerProfile,
@@ -981,6 +973,8 @@ export function ParcelkaroDataProvider({ children }: { children: React.ReactNode
       acceptParcelDelivery,
       adminStats,
       advanceDelivery,
+      backendNotice,
+      backendStatus,
       cancelParcel,
       createBooking,
       declineParcel,

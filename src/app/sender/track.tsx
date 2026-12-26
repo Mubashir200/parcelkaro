@@ -14,16 +14,13 @@ import {
   TrackingTimeline,
 } from '@/components';
 import { PARCEL_STATUS_META } from '@/constants/domain';
-import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Spacing, Typography } from '@/theme/tokens';
 
 export default function SenderTrackScreen() {
   const { parcelId } = useLocalSearchParams<{ parcelId?: string }>();
-  const { appMode } = useApp();
-  const { store, getTrackingForParcel, getDeliveryForParcel, cancelParcel } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
-  const parcels = isDemo ? store.parcels : [];
+  const { store, backendStatus, getTrackingForParcel, getDeliveryForParcel, cancelParcel } = useParcelkaroData();
+  const parcels = backendStatus === 'live_connected' ? store.parcels : [];
 
   const [selectedId, setSelectedId] = useState<string>(
     (typeof parcelId === 'string' && parcelId) || parcels[0]?.id || '',
@@ -43,7 +40,7 @@ export default function SenderTrackScreen() {
             <EmptyState
               iconName="navigate-outline"
               title="No parcel to track"
-              description="Book a parcel first to follow its simulated or live route timeline."
+              description="No parcels yet. Book your first delivery."
               actionLabel="Book a Parcel"
               onAction={() => router.push('/sender/book')}
             />
@@ -87,11 +84,6 @@ export default function SenderTrackScreen() {
           ) : (
             <Text style={styles.muted}>Waiting for a traveller to accept this request.</Text>
           )}
-          {isDemo ? (
-            <Text style={styles.otpHint}>
-              Demo Handover OTP: {activeParcel.deliveryOtpDemo} (local simulation)
-            </Text>
-          ) : null}
         </AppCard>
 
         <RouteMapCard
@@ -104,7 +96,7 @@ export default function SenderTrackScreen() {
               ? 100
               : delivery?.transitProgressPct ?? (activeParcel.status === 'pending' ? 0 : 12)
           }
-          isDemo={isDemo}
+          isDemo={false}
         />
 
         <AppCard>
@@ -123,7 +115,7 @@ export default function SenderTrackScreen() {
           />
           {canCancel ? (
             <AppButton
-              label="Cancel Demo Booking"
+              label="Cancel Booking"
               variant="outline"
               size="md"
               onPress={() => setConfirmCancel(true)}
@@ -135,7 +127,7 @@ export default function SenderTrackScreen() {
       <ConfirmationModal
         visible={confirmCancel}
         title="Cancel Parcel Booking?"
-        description={`Cancel ${activeParcel.reference}? This updates the shared Demo timeline immediately.`}
+        description={`Cancel ${activeParcel.reference}?`}
         confirmLabel="Yes, Cancel"
         danger
         onConfirm={() => {

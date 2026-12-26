@@ -107,7 +107,7 @@ export interface KycRecord {
   currentStep: number;
   submittedAt?: string | null;
   completedAt?: string | null;
-  isSimulated: true;
+  isSimulated: boolean;
 }
 
 export interface TravellerProfile {

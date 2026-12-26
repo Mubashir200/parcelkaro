@@ -2,19 +2,17 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppCard, DevModeBanner, EmptyState, StatusBadge } from '@/components';
-import { useApp } from '@/contexts/AppContext';
+import { AppCard, EmptyState, StatusBadge } from '@/components';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { formatINR } from '@/services/pricingService';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 
 export default function TravellerEarningsScreen() {
-  const { appMode } = useApp();
-  const { store } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const { store, backendStatus } = useParcelkaroData();
+  const liveReady = backendStatus === 'live_connected';
 
-  const completed = isDemo ? store.deliveries.filter((d) => d.status === 'delivered') : [];
-  const pending = isDemo
+  const completed = liveReady ? store.deliveries.filter((d) => d.status === 'delivered') : [];
+  const pending = liveReady
     ? store.deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'cancelled')
     : [];
 
@@ -24,30 +22,34 @@ export default function TravellerEarningsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.title}>Demo Earnings</Text>
-        <DevModeBanner modeLabel="DEMO EARNINGS · Not Real Withdrawable Money" tone="demo" />
+        <Text style={styles.title}>Earnings</Text>
+        <StatusBadge
+          label="Payout integration pending"
+          tone="warning"
+          iconName="time-outline"
+        />
 
         <View style={styles.cardRow}>
           <View style={styles.metricPrimary}>
-            <Text style={styles.metricLabelLight}>Total Demo Earned</Text>
+            <Text style={styles.metricLabelLight}>Total Completed</Text>
             <Text style={styles.metricValueLight}>{formatINR(totalEarned)}</Text>
             <Text style={styles.metricSubLight}>{completed.length} completed</Text>
           </View>
           <View style={styles.metricSecondary}>
-            <Text style={styles.metricLabel}>Pending Demo</Text>
+            <Text style={styles.metricLabel}>Pending</Text>
             <Text style={styles.metricValue}>{formatINR(pendingEarned)}</Text>
             <Text style={styles.metricSub}>{pending.length} active</Text>
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Delivery Activity (Simulated)</Text>
+        <Text style={styles.sectionTitle}>Delivery Activity</Text>
 
-        {store.deliveries.length === 0 || !isDemo ? (
+        {!liveReady || store.deliveries.length === 0 ? (
           <AppCard>
             <EmptyState
               iconName="wallet-outline"
-              title="No delivery earnings yet"
-              description="Complete a demo delivery to see simulated payout entries here."
+              title="No completed deliveries yet"
+              description="No completed deliveries yet. Earnings and payouts will appear once live deliveries and payment settlement are active."
             />
           </AppCard>
         ) : (
@@ -66,7 +68,7 @@ export default function TravellerEarningsScreen() {
                 <View style={styles.rowRight}>
                   <Text style={styles.amount}>{formatINR(dlv.earningsAmount)}</Text>
                   <StatusBadge
-                    label={dlv.status === 'delivered' ? 'Credited (Demo)' : 'Pending (Demo)'}
+                    label={dlv.status === 'delivered' ? 'Delivered' : 'In Progress'}
                     tone={dlv.status === 'delivered' ? 'success' : 'warning'}
                   />
                 </View>

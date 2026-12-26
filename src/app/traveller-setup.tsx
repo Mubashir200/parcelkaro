@@ -19,7 +19,6 @@ import {
   AppCard,
   AppInput,
   ChipSelector,
-  DevModeBanner,
   OtpInput,
   OtpVerifiedCard,
   ProgressHeader,
@@ -251,12 +250,6 @@ export default function TravellerSetupWizard() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {isDemo ? (
-            <View style={styles.bannerWrap}>
-              <DevModeBanner modeLabel="DEMO MODE · Local Traveller Registration" tone="demo" />
-            </View>
-          ) : null}
-
           <View style={styles.headerBlock}>
             <Text style={styles.stepTag}>STEP {step} OF {TOTAL_STEPS}</Text>
             <Text style={styles.title}>{currentMeta.title}</Text>
@@ -349,7 +342,7 @@ export default function TravellerSetupWizard() {
               {modeMeta.needsVehicleDetails ? (
                 <>
                   <AppInput label="Vehicle Type" placeholder="Sedan, Hatchback, Scooter..." value={vehicleType} onChangeText={setVehicleType} leftIconName="car-outline" />
-                  <AppInput label="Registration (Masked / Demo Only)" placeholder="DEMO-01-XX-1234" value={vehicleReg} onChangeText={setVehicleReg} leftIconName="card-outline" />
+                  <AppInput label="Registration (Optional)" placeholder="e.g. MH-01-AB-1234" value={vehicleReg} onChangeText={setVehicleReg} leftIconName="card-outline" />
                 </>
               ) : null}
               <AppInput

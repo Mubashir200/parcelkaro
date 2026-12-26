@@ -5,19 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppCard, AppHeader, ChipSelector, EmptyState, ParcelCard } from '@/components';
 import { PARCEL_CATEGORIES } from '@/constants/domain';
-import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Spacing, Typography } from '@/theme/tokens';
 
 export default function FindParcelsScreen() {
-  const { appMode } = useApp();
-  const { store } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const { store, backendStatus } = useParcelkaroData();
+  const liveReady = backendStatus === 'live_connected';
   const [catFilter, setCatFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'earnings'>('newest');
 
   const results = useMemo(() => {
-    const base = isDemo
+    const base = liveReady
       ? store.parcels.filter(
           (p) => p.status === 'pending' && !store.declinedParcelIds.includes(p.id),
         )
@@ -28,13 +26,13 @@ export default function FindParcelsScreen() {
         ? b.price.travellerPayout - a.price.travellerPayout
         : new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
-  }, [catFilter, isDemo, sortBy, store.declinedParcelIds, store.parcels]);
+  }, [catFilter, liveReady, sortBy, store.declinedParcelIds, store.parcels]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <AppHeader
         title="Find Parcels"
-        subtitle={isDemo ? 'Shared Demo requests' : 'Live requests'}
+        subtitle={liveReady ? 'Live requests' : 'Backend setup pending'}
         onBack={() => router.back()}
       />
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -52,7 +50,7 @@ export default function FindParcelsScreen() {
         <ChipSelector
           options={[
             { value: 'newest', label: 'Newest First' },
-            { value: 'earnings', label: 'Highest Demo Earnings' },
+            { value: 'earnings', label: 'Highest Payout' },
           ]}
           selected={[sortBy]}
           onToggle={setSortBy}
@@ -63,7 +61,7 @@ export default function FindParcelsScreen() {
             <EmptyState
               iconName="cube-outline"
               title="No matching parcels"
-              description="Book a demo parcel in Sender Mode or change your filter."
+              description="No matching parcel requests available right now."
             />
           </AppCard>
         ) : (

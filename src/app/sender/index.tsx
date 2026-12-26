@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AppButton,
   AppCard,
-  DevModeBanner,
   EmptyState,
   ParcelCard,
   ProfileAvatar,
@@ -20,11 +19,17 @@ import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
 
 export default function SenderHomeScreen() {
-  const { appMode, displayName } = useApp();
-  const { store, senderProfile, userAvatarUri, unreadNotificationsCount } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const { displayName, profileLoadError } = useApp();
+  const {
+    store,
+    senderProfile,
+    userAvatarUri,
+    unreadNotificationsCount,
+    backendStatus,
+    backendNotice,
+  } = useParcelkaroData();
 
-  const visibleParcels = isDemo ? store.parcels : [];
+  const visibleParcels = backendStatus === 'live_connected' ? store.parcels : [];
   const activeParcels = visibleParcels.filter(
     (p) => p.status !== 'delivered' && p.status !== 'cancelled',
   );
@@ -71,7 +76,12 @@ export default function SenderHomeScreen() {
           </View>
         </View>
 
-        {isDemo ? <DevModeBanner modeLabel="DEMO MODE · Sample Local Data" tone="demo" /> : null}
+        {backendNotice || profileLoadError ? (
+          <View style={styles.setupBanner}>
+            <Ionicons name="cloud-offline-outline" size={16} color="#92400E" />
+            <Text style={styles.setupBannerText}>{profileLoadError ?? backendNotice}</Text>
+          </View>
+        ) : null}
 
         <Pressable
           onPress={() => router.push('/saved-addresses')}
@@ -109,7 +119,7 @@ export default function SenderHomeScreen() {
         <View style={styles.summaryRow}>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>{visibleParcels.length}</Text>
-            <Text style={styles.statLabel}>Total Parcels{isDemo ? ' (Demo)' : ''}</Text>
+            <Text style={styles.statLabel}>Total Parcels</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={[styles.statValue, { color: Colors.primaryPurple }]}>
@@ -161,12 +171,8 @@ export default function SenderHomeScreen() {
           <AppCard>
             <EmptyState
               iconName="cube-outline"
-              title="No active parcels"
-              description={
-                isDemo
-                  ? 'Book a demo parcel to see live tracking updates shared with the Traveller flow.'
-                  : 'Create your first booking once live parcel tables are connected.'
-              }
+              title="No parcels yet"
+              description="No parcels yet. Book your first delivery."
               actionLabel="Book Your First Parcel"
               onAction={() => router.push('/sender/book')}
             />
@@ -224,6 +230,17 @@ const styles = StyleSheet.create({
   },
   locationText: { flex: 1, ...Typography.caption, color: Colors.secondaryText },
   locationCity: { color: Colors.mainText, fontWeight: '700' },
+  setupBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    backgroundColor: Colors.warningSoft,
+    borderWidth: 1,
+    borderColor: '#F6D38A',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+  },
+  setupBannerText: { flex: 1, ...Typography.caption, color: '#92400E' },
   changeLink: { ...Typography.label, color: Colors.primaryPurple },
   heroCard: {
     flexDirection: 'row',

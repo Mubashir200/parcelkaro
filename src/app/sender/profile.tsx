@@ -7,8 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AppButton,
   AppCard,
-  ConfirmationModal,
-  DevModeBanner,
   EditProfileModal,
   ProfileAvatar,
   ProfilePhotoSheet,
@@ -20,7 +18,7 @@ import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Spacing, Typography } from '@/theme/tokens';
 
 export default function SenderProfileScreen() {
-  const { appMode, displayName, displayEmail, selectRole, signOut } = useApp();
+  const { displayName, displayEmail, selectRole, signOut } = useApp();
   const {
     senderProfile,
     travellerProfile,
@@ -28,10 +26,7 @@ export default function SenderProfileScreen() {
     saveUserAvatar,
     removeUserAvatar,
     updateSharedIdentity,
-    resetDemoData,
   } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
-  const [confirmReset, setConfirmReset] = useState(false);
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
@@ -39,10 +34,6 @@ export default function SenderProfileScreen() {
     await selectRole('traveller');
     if (!travellerProfile.setupCompleted) {
       router.replace(ROUTES.travellerSetup);
-      return;
-    }
-    if (isDemo && travellerProfile.kyc.status === 'not_started') {
-      router.replace(ROUTES.travellerKyc);
       return;
     }
     router.replace(ROUTES.travellerHome);
@@ -55,9 +46,6 @@ export default function SenderProfileScreen() {
     { label: 'Notifications', icon: 'notifications-outline' as const, onPress: () => router.push(ROUTES.notifications) },
     { label: 'Edit Sender Setup', icon: 'create-outline' as const, onPress: () => router.push(ROUTES.senderSetup) },
     { label: 'Help, Terms & Privacy', icon: 'help-circle-outline' as const, onPress: () => router.push(ROUTES.support) },
-    ...(isDemo
-      ? [{ label: 'Admin Foundation (Demo)', icon: 'shield-outline' as const, onPress: () => router.push(ROUTES.admin) }]
-      : []),
   ];
 
   return (
@@ -65,11 +53,7 @@ export default function SenderProfileScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Sender Profile</Text>
 
-        {isDemo ? (
-          <DevModeBanner modeLabel="DEMO MODE · Local Profile & Photo" tone="demo" />
-        ) : (
-          <StatusBadge label="Live Supabase Account" tone="success" iconName="shield-checkmark" />
-        )}
+        <StatusBadge label="Live Supabase Account" tone="success" iconName="shield-checkmark" />
 
         <AppCard style={styles.profileCard}>
           <ProfileAvatar
@@ -115,14 +99,6 @@ export default function SenderProfileScreen() {
             variant="secondary"
             onPress={() => void handleSwitchToTraveller()}
           />
-          {isDemo ? (
-            <AppButton
-              label="Reset Demo Data"
-              variant="outline"
-              size="md"
-              onPress={() => setConfirmReset(true)}
-            />
-          ) : null}
           <AppButton
             label="Log Out"
             variant="ghost"
@@ -137,7 +113,7 @@ export default function SenderProfileScreen() {
       <ProfilePhotoSheet
         visible={photoSheetOpen}
         currentUri={userAvatarUri}
-        isDemo={isDemo}
+        isDemo={false}
         onClose={() => setPhotoSheetOpen(false)}
         onSavePhoto={saveUserAvatar}
         onRemovePhoto={removeUserAvatar}
@@ -148,22 +124,9 @@ export default function SenderProfileScreen() {
         fullName={senderProfile.fullName || displayName}
         email={senderProfile.email || displayEmail}
         phone={senderProfile.phone}
-        isDemo={isDemo}
+        isDemo={false}
         onClose={() => setEditOpen(false)}
         onSave={updateSharedIdentity}
-      />
-
-      <ConfirmationModal
-        visible={confirmReset}
-        title="Reset Demo Data?"
-        description="This restores sample parcels, trips, payments, and profiles locally inside Demo Mode. Live Supabase accounts are never affected."
-        confirmLabel="Reset Demo"
-        danger
-        onConfirm={() => {
-          void resetDemoData();
-          setConfirmReset(false);
-        }}
-        onCancel={() => setConfirmReset(false)}
       />
     </SafeAreaView>
   );

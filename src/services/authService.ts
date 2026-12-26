@@ -21,7 +21,7 @@ export function isOAuthBrowserActive(): boolean {
 }
 
 const NOT_CONFIGURED_MESSAGE =
-  'Live Supabase authentication is not connected yet. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env, or try Demo Mode.';
+  'Live Supabase authentication is not connected yet. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in your local .env file.';
 
 export async function getActiveLiveSession(): Promise<Session | null> {
   if (!supabase) return null;
@@ -275,13 +275,19 @@ function normalizeTravellerStatus(value: string | null | undefined): TravellerAp
   return 'not_started';
 }
 
-export async function fetchUserProfile(user: User): Promise<LiveProfile> {
+export interface FetchProfileResult {
+  profile: LiveProfile;
+  loadedFromDb: boolean;
+  error?: string;
+}
+
+export async function fetchUserProfileWithStatus(user: User): Promise<FetchProfileResult> {
   const metadataName =
     typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
       ? user.user_metadata.full_name.trim()
       : (user.email ?? 'Parcelkaro User').split('@')[0] ?? 'Parcelkaro User';
 
-  const fallbackProfile: LiveProfile = {
+  const authIdentityProfile: LiveProfile = {
     id: user.id,
     fullName: metadataName,
     email: user.email ?? '',
@@ -291,7 +297,13 @@ export async function fetchUserProfile(user: User): Promise<LiveProfile> {
     travellerSetupCompleted: false,
   };
 
-  if (!supabase) return fallbackProfile;
+  if (!supabase) {
+    return {
+      profile: authIdentityProfile,
+      loadedFromDb: false,
+      error: NOT_CONFIGURED_MESSAGE,
+    };
+  }
 
   try {
     const { data, error } = await supabase
@@ -302,24 +314,51 @@ export async function fetchUserProfile(user: User): Promise<LiveProfile> {
       .eq('id', user.id)
       .maybeSingle<RawProfileRow>();
 
-    if (error || !data) {
-      return fallbackProfile;
+    if (error) {
+      return {
+        profile: authIdentityProfile,
+        loadedFromDb: false,
+        error: formatAuthError(error.message),
+      };
+    }
+
+    if (!data) {
+      return {
+        profile: authIdentityProfile,
+        loadedFromDb: false,
+        error: 'Profile record not found in Supabase yet. Complete setup or run the profiles migration.',
+      };
     }
 
     return {
-      id: data.id,
-      fullName: data.full_name?.trim() || metadataName,
-      email: user.email ?? '',
-      phone: data.phone ?? '',
-      avatarPath: data.avatar_path ?? null,
-      role: normalizeRole(data.role),
-      travellerApprovalStatus: normalizeTravellerStatus(data.traveller_approval_status),
-      senderSetupCompleted: Boolean(data.sender_setup_completed),
-      travellerSetupCompleted: Boolean(data.traveller_setup_completed),
+      profile: {
+        id: data.id,
+        fullName: data.full_name?.trim() || metadataName,
+        email: user.email ?? '',
+        phone: data.phone ?? '',
+        avatarPath: data.avatar_path ?? null,
+        role: normalizeRole(data.role),
+        travellerApprovalStatus: normalizeTravellerStatus(data.traveller_approval_status),
+        senderSetupCompleted: Boolean(data.sender_setup_completed),
+        travellerSetupCompleted: Boolean(data.traveller_setup_completed),
+      },
+      loadedFromDb: true,
     };
-  } catch {
-    return fallbackProfile;
+  } catch (err) {
+    return {
+      profile: authIdentityProfile,
+      loadedFromDb: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Could not reach Supabase to load your profile.',
+    };
   }
+}
+
+export async function fetchUserProfile(user: User): Promise<LiveProfile> {
+  const result = await fetchUserProfileWithStatus(user);
+  return result.profile;
 }
 
 export async function persistLiveProfileDetails(

@@ -19,7 +19,7 @@ import {
   AppCard,
   AppInput,
   ChipSelector,
-  DevModeBanner,
+  EmptyState,
   PriceSummaryCard,
   ProgressHeader,
   RouteMapCard,
@@ -29,12 +29,10 @@ import {
 import { OnboardingAssets } from '@/constants/assets';
 import {
   DELIVERY_TIMING_OPTIONS,
-  DEMO_TRAVELLER_MATCHES,
   PARCEL_CATEGORIES,
   PROHIBITED_ITEMS,
   findCityCoords,
 } from '@/constants/domain';
-import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { calculateDistanceKm } from '@/services/locationService';
 import { pickImageFromGallery } from '@/services/mediaService';
@@ -57,9 +55,7 @@ const STEP_TITLES = [
 ] as const;
 
 export default function BookParcelScreen() {
-  const { appMode } = useApp();
   const { senderProfile, createBooking } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
   const [clientToken] = useState(
     () => `bk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   );
@@ -104,7 +100,6 @@ export default function BookParcelScreen() {
   const [timing, setTiming] = useState<string>(DELIVERY_TIMING_OPTIONS[0] ?? 'Flexible (2–4 days)');
   const [pickupInstructions, setPickupInstructions] = useState('');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
-  const [preferredTravellerId, setPreferredTravellerId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createdParcel, setCreatedParcel] = useState<Parcel | null>(null);
   const [error, setError] = useState<string | undefined>();
@@ -136,9 +131,6 @@ export default function BookParcelScreen() {
     setError(undefined);
     setSubmitting(true);
     try {
-      const selectedTraveller = DEMO_TRAVELLER_MATCHES.find(
-        (t) => t.id === preferredTravellerId,
-      );
       const res = await createBooking({
         pickupAddress: {
           ...pickup,
@@ -168,7 +160,7 @@ export default function BookParcelScreen() {
         preferredTiming: timing,
         images,
         price,
-        preferredTravellerName: selectedTraveller?.name ?? null,
+        preferredTravellerName: null,
         clientToken,
       });
       if (!res.ok || !res.parcel) {
@@ -237,12 +229,6 @@ export default function BookParcelScreen() {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {isDemo ? (
-            <View style={styles.bannerWrap}>
-              <DevModeBanner modeLabel="DEMO BOOKING · No Real Charges" tone="demo" />
-            </View>
-          ) : null}
-
           <View style={styles.headerBlock}>
             <Text style={styles.stepTag}>BOOKING STEP {step} OF {TOTAL_STEPS}</Text>
             <Text style={styles.title}>{STEP_TITLES[step - 1]}</Text>
@@ -313,7 +299,7 @@ export default function BookParcelScreen() {
 
           {step === 4 ? (
             <AppCard style={styles.gapMd}>
-              <Text style={styles.muted}>Add up to 4 clear photos of your parcel (optional in Demo Mode).</Text>
+              <Text style={styles.muted}>Add up to 4 clear photos of your parcel (optional).</Text>
               <View style={styles.photoGrid}>
                 {images.map((uri, idx) => (
                   <View key={`${uri}-${idx}`} style={styles.photoTile}>
@@ -351,41 +337,18 @@ export default function BookParcelScreen() {
           ) : null}
 
           {step === 6 ? (
-            <View style={styles.gapMd}>
-              <Text style={styles.muted}>
-                {isDemo
-                  ? 'Optional: preview fictional demo travellers along similar routes. Your booking will remain open in the Traveller Find Parcels list.'
-                  : 'Live traveller availability requires verified accounts on your route.'}
-              </Text>
-              {isDemo
-                ? DEMO_TRAVELLER_MATCHES.map((trv) => {
-                    const active = preferredTravellerId === trv.id;
-                    return (
-                      <Pressable
-                        key={trv.id}
-                        onPress={() => setPreferredTravellerId(active ? null : trv.id)}
-                        style={[styles.matchCard, active && styles.matchCardActive]}
-                      >
-                        <View style={styles.matchTop}>
-                          <Text style={styles.matchName}>{trv.name}</Text>
-                          <StatusBadge label="DEMO" tone="orange" />
-                        </View>
-                        <Text style={styles.muted}>
-                          {trv.originCity} → {trv.destinationCity} · {trv.travelMode.toUpperCase()}
-                        </Text>
-                        <Text style={styles.muted}>
-                          {trv.availableCapacityKg} kg avail. · {trv.departureLabel} · ★ {trv.sampleRating} (sample)
-                        </Text>
-                      </Pressable>
-                    );
-                  })
-                : null}
-            </View>
+            <AppCard>
+              <EmptyState
+                iconName="people-outline"
+                title="No matching travellers yet"
+                description="Verified travellers travelling along your pickup and destination route will appear here once live matching is connected."
+              />
+            </AppCard>
           ) : null}
 
           {step === 7 ? (
             <View style={styles.gapMd}>
-              <RouteMapCard originCity={pickup.city} destinationCity={destination.city} isDemo={isDemo} />
+              <RouteMapCard originCity={pickup.city} destinationCity={destination.city} isDemo={false} />
               <PriceSummaryCard price={price} />
             </View>
           ) : null}
@@ -409,14 +372,13 @@ export default function BookParcelScreen() {
           {step === 9 && createdParcel ? (
             <AppCard style={styles.confirmCard}>
               <Image source={OnboardingAssets.successBadge} style={styles.confirmImg} resizeMode="contain" />
-              <StatusBadge label="DEMO BOOKING CONFIRMED" tone="success" iconName="checkmark-circle" />
+              <StatusBadge label="BOOKING CREATED" tone="success" iconName="checkmark-circle" />
               <Text style={styles.refCode}>{createdParcel.reference}</Text>
               <Text style={styles.mutedCenter}>
-                Shared immediately with the Traveller Find Parcels screen in Demo Mode!
-                Demo Pickup / Delivery OTP: <Text style={styles.bold}>{createdParcel.pickupOtpDemo}</Text>
+                Your parcel booking has been recorded. Live SMS OTP and payment gateway integration are pending final setup.
               </Text>
               <AppButton
-                label="Proceed to Demo Payment"
+                label="View Payments"
                 variant="secondary"
                 size="md"
                 onPress={() =>
@@ -437,7 +399,7 @@ export default function BookParcelScreen() {
             <AppButton
               label={
                 step === 8
-                  ? 'Confirm Demo Booking'
+                  ? 'Confirm Booking'
                   : step === 9
                     ? 'Track This Parcel'
                     : 'Continue'
