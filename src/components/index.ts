@@ -7,6 +7,7 @@ export { AppInput } from '@/components/AppInput';
 export { AppModal } from '@/components/AppModal';
 export { BottomNavBar } from '@/components/BottomNavBar';
 export type { BottomNavItem } from '@/components/BottomNavBar';
+export { BrandedSplashScreen } from '@/components/BrandedSplashScreen';
 export { ChipSelector } from '@/components/ChipSelector';
 export type { ChipOption } from '@/components/ChipSelector';
 export { ConfirmationModal } from '@/components/ConfirmationModal';

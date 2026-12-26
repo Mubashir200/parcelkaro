@@ -1,7 +1,7 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import React from 'react';
 
-import { LoadingState } from '@/components';
+import { BrandedSplashScreen } from '@/components';
 import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
@@ -11,7 +11,13 @@ export default function EntryScreen() {
   const { ready, senderProfile, travellerProfile } = useParcelkaroData();
 
   if (isHydrating || !ready) {
-    return <LoadingState message="Preparing Parcelkaro..." />;
+    return (
+      <BrandedSplashScreen
+        message="Preparing your journey..."
+        onRetry={() => router.replace(ROUTES.root)}
+        onFallbackToAuth={() => router.replace(ROUTES.auth)}
+      />
+    );
   }
 
   if (!onboardingCompleted) {

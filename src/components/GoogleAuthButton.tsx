@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BrandAssets } from '@/constants/assets';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 
 interface GoogleAuthButtonProps {
@@ -37,9 +37,12 @@ export function GoogleAuthButton({
         <ActivityIndicator size="small" color={Colors.primaryPurple} />
       ) : (
         <View style={styles.content}>
-          <View style={styles.iconCircle}>
-            <Ionicons name="logo-google" size={16} color="#DB4437" />
-          </View>
+          <Image
+            source={BrandAssets.googleLogo}
+            style={styles.googleIcon}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
           <Text style={styles.label}>Continue with Google</Text>
           {pendingConfig ? <Text style={styles.pendingTag}>Setup</Text> : null}
         </View>
@@ -73,13 +76,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm,
   },
-  iconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: Radius.pill,
-    backgroundColor: '#FDECEF',
-    alignItems: 'center',
-    justifyContent: 'center',
+  googleIcon: {
+    width: 22,
+    height: 22,
   },
   label: {
     ...Typography.subheading,

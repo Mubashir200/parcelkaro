@@ -2,6 +2,7 @@ import type { ImageSourcePropType } from 'react-native';
 
 export const BrandAssets = {
   logo: require('../../assets/images/brand/parcelkaro-logo.png') as ImageSourcePropType,
+  googleLogo: require('../../assets/images/brand/google-g-logo.png') as ImageSourcePropType,
 } as const;
 
 export const OnboardingAssets = {
