@@ -166,15 +166,35 @@ Download and install the generated APK on your OnePlus 13s.
 
 **Never rely only on local disk or OneDrive as your sole source-code backup.**
 
-### Push to a private GitHub repository
-1. Create a **Private** repository named `parcelkaro` on GitHub.
-2. Add the remote and push:
-   ```bash
-   git remote add origin https://github.com/<your-username>/parcelkaro.git
-   git branch -M main
-   git push -u origin main
-   ```
-3. Commit after every completed stage (`git add . && git commit -m "feat(stage-x): ..."` && `git push`).
+### Versioned Commit Convention (Mandatory)
+
+Every Git backup commit follows this format, tagged sequentially, and pushed to `origin main`:
+
+```text
+v<number> (YYYY-MM-DD): <short summary>
+```
+
+Current history:
+- `v1` (`2026-12-26`) — Stage 0: Expo SDK 58 project, dev client, Git & docs
+- `v2` (`2026-12-26`) — Stage 1: Brand assets, UI kit & 9-screen intro wizard
+- `v3` (`2026-12-26`) — Stage 2: Supabase auth, deep-link callback, demo isolation & role selection
+- `v4` (`2026-12-26`) — Env placeholder guard & EAS project ID slot
+- `v5` (`2026-12-26`) — Connected GitHub remote & versioned backup convention
+
+### Push to the private GitHub repository
+Remote: `https://github.com/Mubashir200/parcelkaro.git`
+
+```bash
+git push origin main --tags
+```
+
+Commit after every completed change using:
+```bash
+git add -A
+git commit -m "v6 (YYYY-MM-DD): <summary>"
+git tag -a v6 -m "v6 (YYYY-MM-DD): <summary>"
+git push origin main --tags
+```
 
 ### Restore on a fresh PC / new SSD
 1. Install Node.js LTS and Git.
