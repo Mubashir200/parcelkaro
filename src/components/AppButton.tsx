@@ -60,7 +60,7 @@ export function AppButton({
       style={({ pressed }) => [
         styles.base,
         size === 'lg' ? styles.sizeLg : styles.sizeMd,
-        fullWidth && styles.fullWidth,
+        fullWidth ? styles.fullWidth : styles.autoWidth,
         variant === 'primary' && styles.primary,
         variant === 'secondary' && styles.secondary,
         variant === 'outline' && styles.outline,
@@ -77,6 +77,7 @@ export function AppButton({
         <View style={styles.content}>
           {leftIcon ? <View style={styles.iconLeft}>{leftIcon}</View> : null}
           <Text
+            numberOfLines={1}
             style={[
               styles.label,
               size === 'md' && styles.labelMd,
@@ -100,18 +101,20 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
   },
   sizeLg: {
     minHeight: 54,
     paddingHorizontal: Spacing.xl,
   },
   sizeMd: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.lg,
+    minHeight: 46,
+    paddingHorizontal: Spacing.xl,
   },
   fullWidth: {
-    width: '100%',
+    alignSelf: 'stretch',
+  },
+  autoWidth: {
+    alignSelf: 'flex-start',
   },
   primary: {
     backgroundColor: Colors.primaryPurple,
@@ -152,6 +155,8 @@ const styles = StyleSheet.create({
   label: {
     ...Typography.subheading,
     fontWeight: '700',
+    textAlign: 'center',
+    flexShrink: 0,
   },
   labelMd: {
     fontSize: 14,

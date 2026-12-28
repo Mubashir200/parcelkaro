@@ -35,9 +35,12 @@ export default function SenderParcelsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>My Parcels</Text>
-          <View style={styles.bookBtn}>
-            <AppButton label="+ Book" size="md" onPress={() => router.push('/sender/book')} />
-          </View>
+          <AppButton
+            label="+ Book"
+            size="md"
+            fullWidth={false}
+            onPress={() => router.push('/sender/book')}
+          />
         </View>
 
         <ChipSelector

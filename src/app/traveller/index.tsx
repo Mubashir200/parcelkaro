@@ -163,6 +163,7 @@ export default function TravellerHomeScreen() {
                 <AppButton
                   label="Add a Trip"
                   size="md"
+                  fullWidth={false}
                   onPress={() => router.push(ROUTES.travellerAddTrip)}
                   rightIcon={<Ionicons name="arrow-forward" size={16} color={Colors.white} />}
                 />

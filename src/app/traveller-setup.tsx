@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -74,10 +74,12 @@ const STEP_META = [
 ] as const;
 
 export default function TravellerSetupWizard() {
-  const { displayName, displayEmail } = useApp();
+  const { displayName, displayEmail, liveSession } = useApp();
   const { travellerProfile, updateTravellerProfile } = useParcelkaroData();
   const testOtpActive = isTestOtpEnabled();
-  const testPreset = getTestTravellerPreset(displayEmail);
+  const activeEmail = (displayEmail || liveSession?.user.email || '').trim().toLowerCase();
+  const testPreset = getTestTravellerPreset(activeEmail);
+  const appliedPresetRef = useRef<string | null>(null);
 
   const [step, setStep] = useState(
     testPreset
@@ -132,6 +134,27 @@ export default function TravellerSetupWizard() {
     const t = setTimeout(() => setResendSec((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [resendSec]);
+
+  useEffect(() => {
+    if (!testPreset || appliedPresetRef.current === activeEmail) return;
+    appliedPresetRef.current = activeEmail;
+    queueMicrotask(() => {
+      setFullName(testPreset.fullName);
+      setEmail(testPreset.email);
+      setPhone(testPreset.phone);
+      setTravelMode(testPreset.travelMode);
+      setVehicleType(testPreset.vehicleType);
+      setVehicleReg(testPreset.vehicleRegMasked);
+      setCapacity(String(testPreset.maxCapacityKg));
+      setServiceAreas(testPreset.serviceAreas);
+      setHomeAddress(testPreset.homeAddress);
+      setMaxDistance(String(testPreset.maxDeliveryDistanceKm));
+      setCategories(testPreset.preferredCategories);
+      setDays(testPreset.availableDays);
+      setOtpVerified(false);
+      setStep(1);
+    });
+  }, [activeEmail, testPreset]);
 
   const modeMeta = TRAVEL_MODES.find((m) => m.value === travelMode) ?? {
     value: 'car' as const,

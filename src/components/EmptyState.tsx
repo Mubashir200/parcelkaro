@@ -54,7 +54,7 @@ export function EmptyState({
       <Text style={styles.description}>{description}</Text>
       {actionLabel && onAction ? (
         <View style={styles.action}>
-          <AppButton label={actionLabel} onPress={onAction} size="md" />
+          <AppButton label={actionLabel} onPress={onAction} size="md" fullWidth={false} />
         </View>
       ) : null}
     </Animated.View>
@@ -89,6 +89,6 @@ const styles = StyleSheet.create({
   },
   action: {
     marginTop: Spacing.xl,
-    minWidth: 180,
+    alignItems: 'center',
   },
 });

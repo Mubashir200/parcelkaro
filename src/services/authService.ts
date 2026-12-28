@@ -319,18 +319,26 @@ export async function fetchUserProfileWithStatus(user: User): Promise<FetchProfi
 
     if (
       fullRes.error &&
-      (fullRes.error.code === '42703' || /phone|avatar_path/i.test(fullRes.error.message))
+      (fullRes.error.code === '42703' ||
+        /does not exist|phone|avatar_path|role|setup_completed/i.test(fullRes.error.message))
     ) {
-      // Fallback cleanly if optional phone / avatar_path columns haven't been added yet (migration 0003).
+      // Fallback cleanly if optional parcelkaro columns haven't been added to the existing profiles table yet.
       const baseRes = await supabase
         .from('profiles')
-        .select(
-          'id, full_name, role, traveller_approval_status, sender_setup_completed, traveller_setup_completed',
-        )
+        .select('id, full_name')
         .eq('id', user.id)
         .maybeSingle<RawProfileRow>();
-      data = baseRes.data;
-      error = baseRes.error;
+      if (!baseRes.error) {
+        data = baseRes.data;
+        error = null;
+      } else {
+        return {
+          profile: authIdentityProfile,
+          loadedFromDb: false,
+          error:
+            'Your Supabase profiles table schema needs Parcelkaro columns (role, phone, setup flags). Review SQL migration proposals.',
+        };
+      }
     } else {
       data = fullRes.data;
       error = fullRes.error;

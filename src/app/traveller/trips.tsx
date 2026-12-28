@@ -16,13 +16,12 @@ export default function TravellerTripsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.headRow}>
           <Text style={styles.title}>My Trips</Text>
-          <View style={styles.addBtn}>
-            <AppButton
-              label="+ Add Trip"
-              size="md"
-              onPress={() => router.push('/traveller/add-trip')}
-            />
-          </View>
+          <AppButton
+            label="+ Add Trip"
+            size="md"
+            fullWidth={false}
+            onPress={() => router.push('/traveller/add-trip')}
+          />
         </View>
 
         {trips.length === 0 ? (

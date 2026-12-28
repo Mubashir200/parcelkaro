@@ -104,6 +104,7 @@ export default function SenderHomeScreen() {
               <AppButton
                 label="Book a Parcel"
                 size="md"
+                fullWidth={false}
                 onPress={() => router.push('/sender/book')}
                 rightIcon={<Ionicons name="arrow-forward" size={16} color={Colors.white} />}
               />

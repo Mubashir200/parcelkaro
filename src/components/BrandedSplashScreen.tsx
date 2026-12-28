@@ -5,10 +5,12 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -33,36 +35,36 @@ interface BrandedSplashScreenProps {
   onFallbackToAuth?: () => void;
 }
 
-function WaveDot({ delayMs, reducedMotion }: { delayMs: number; reducedMotion: boolean }) {
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(0.45);
+function PulseDot({ delayMs, reducedMotion }: { delayMs: number; reducedMotion: boolean }) {
+  const opacity = useSharedValue(0.35);
+  const scale = useSharedValue(0.88);
 
   useEffect(() => {
     if (reducedMotion) {
-      cancelAnimation(scale);
       cancelAnimation(opacity);
-      scale.value = 1;
+      cancelAnimation(scale);
       opacity.value = 0.85;
+      scale.value = 1;
       return;
     }
 
-    scale.value = withDelay(
+    opacity.value = withDelay(
       delayMs,
       withRepeat(
         withSequence(
-          withTiming(1.35, { duration: 420, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0.85, { duration: 420, easing: Easing.inOut(Easing.ease) }),
+          withTiming(1, { duration: 480, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0.28, { duration: 480, easing: Easing.inOut(Easing.ease) }),
         ),
         -1,
         false,
       ),
     );
-    opacity.value = withDelay(
+    scale.value = withDelay(
       delayMs,
       withRepeat(
         withSequence(
-          withTiming(1, { duration: 420 }),
-          withTiming(0.35, { duration: 420 }),
+          withTiming(1.18, { duration: 480, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0.85, { duration: 480, easing: Easing.inOut(Easing.ease) }),
         ),
         -1,
         false,
@@ -70,14 +72,14 @@ function WaveDot({ delayMs, reducedMotion }: { delayMs: number; reducedMotion: b
     );
 
     return () => {
-      cancelAnimation(scale);
       cancelAnimation(opacity);
+      cancelAnimation(scale);
     };
   }, [delayMs, opacity, reducedMotion, scale]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
     opacity: opacity.value,
+    transform: [{ scale: scale.value }],
   }));
 
   return <Animated.View style={[styles.dot, animatedStyle]} />;
@@ -92,11 +94,9 @@ export function BrandedSplashScreen({
   onRetry,
   onFallbackToAuth,
 }: BrandedSplashScreenProps) {
+  const { width, height } = useWindowDimensions();
   const [reducedMotion, setReducedMotion] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-
-  const floatY = useSharedValue(0);
-  const barX = useSharedValue(-60);
 
   useEffect(() => {
     let mounted = true;
@@ -120,70 +120,42 @@ export function BrandedSplashScreen({
     return () => clearTimeout(timer);
   }, [errorMessage, timeoutMs]);
 
-  useEffect(() => {
-    if (reducedMotion) {
-      cancelAnimation(floatY);
-      cancelAnimation(barX);
-      floatY.value = 0;
-      barX.value = 0;
-      return;
-    }
-
-    floatY.value = withRepeat(
-      withSequence(
-        withTiming(-8, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
-      ),
-      -1,
-      false,
-    );
-
-    barX.value = withRepeat(
-      withTiming(160, { duration: 1350, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      false,
-    );
-
-    return () => {
-      cancelAnimation(floatY);
-      cancelAnimation(barX);
-    };
-  }, [barX, floatY, reducedMotion]);
-
-  const logoStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: floatY.value }],
-  }));
-
-  const barStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: barX.value }],
-  }));
-
+  const logoSize = Math.round(Math.max(96, Math.min(118, Math.min(width, height) * 0.27)));
+  const cardSize = logoSize + 24;
   const showRecovery = Boolean(errorMessage) || timedOut;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']} onLayout={onLayout}>
-      <View style={styles.bgCircleTop} />
-      <View style={styles.bgCircleBottom} />
+      {/* Soft ambient lavender wash — subtle, lightweight, no heavy blurs */}
+      <View style={styles.ambientTop} pointerEvents="none" />
+      <View style={styles.ambientBottom} pointerEvents="none" />
 
-      <View style={styles.center}>
-        <Animated.View style={[styles.logoHalo, logoStyle]}>
-          <View style={styles.logoCard}>
-            <Image
-              source={BrandAssets.logo}
-              style={styles.logo}
-              resizeMode="contain"
-              accessibilityLabel="Parcelkaro logo"
-            />
-          </View>
-        </Animated.View>
+      <Animated.View
+        entering={reducedMotion ? undefined : FadeIn.duration(320).easing(Easing.out(Easing.cubic))}
+        style={styles.centerComposition}
+      >
+        {/* Clean borderless logo surface (no circular outline ring) */}
+        <View
+          style={[
+            styles.logoSurface,
+            { width: cardSize, height: cardSize, borderRadius: Math.round(cardSize * 0.24) },
+          ]}
+        >
+          <Image
+            source={BrandAssets.logo}
+            style={{ width: logoSize, height: logoSize }}
+            resizeMode="contain"
+            accessibilityLabel="Parcelkaro logo"
+          />
+        </View>
 
-        <Text style={styles.wordmark}>
-          Parcel<Text style={styles.wordmarkAccent}>karo</Text>
-        </Text>
-        <Text style={styles.tagline}>Your Parcel. Your Journey.</Text>
-      </View>
+        <View style={styles.brandTextBlock}>
+          <Text style={styles.wordmark}>
+            Parcel<Text style={styles.wordmarkAccent}>karo</Text>
+          </Text>
+          <Text style={styles.tagline}>Your Parcel. Your Journey.</Text>
+        </View>
 
-      <View style={styles.footer}>
         {showRecovery ? (
           <View style={styles.recoveryCard}>
             <Text style={styles.recoveryTitle}>
@@ -215,22 +187,17 @@ export function BrandedSplashScreen({
             </View>
           </View>
         ) : (
-          <View style={styles.loadingBlock} accessibilityLiveRegion="polite">
-            <View style={styles.progressTrack}>
-              <Animated.View style={[styles.progressRunner, barStyle]} />
-            </View>
-
+          <View style={styles.loaderGroup} accessibilityLiveRegion="polite">
             <View style={styles.dotsRow}>
-              <WaveDot delayMs={0} reducedMotion={reducedMotion} />
-              <WaveDot delayMs={180} reducedMotion={reducedMotion} />
-              <WaveDot delayMs={360} reducedMotion={reducedMotion} />
+              <PulseDot delayMs={0} reducedMotion={reducedMotion} />
+              <PulseDot delayMs={160} reducedMotion={reducedMotion} />
+              <PulseDot delayMs={320} reducedMotion={reducedMotion} />
             </View>
-
             <Text style={styles.message}>{message}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
         )}
-      </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -239,102 +206,74 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    justifyContent: 'center',
     overflow: 'hidden',
   },
-  bgCircleTop: {
+  ambientTop: {
     position: 'absolute',
-    width: 320,
-    height: 320,
-    borderRadius: 160,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
     backgroundColor: Colors.lightLavender,
-    top: -120,
-    right: -100,
-    opacity: 0.9,
+    top: -150,
+    right: -110,
+    opacity: 0.85,
   },
-  bgCircleBottom: {
+  ambientBottom: {
     position: 'absolute',
     width: 280,
     height: 280,
     borderRadius: 140,
     backgroundColor: Colors.orangeSoft,
-    bottom: -120,
+    bottom: -150,
     left: -100,
-    opacity: 0.75,
+    opacity: 0.45,
   },
-  center: {
-    flex: 1,
+  centerComposition: {
+    width: '100%',
+    maxWidth: 380,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.xxl,
+    paddingBottom: Spacing.xl,
   },
-  logoHalo: {
-    width: 168,
-    height: 168,
-    borderRadius: 84,
-    backgroundColor: Colors.lightLavender,
-    borderWidth: 1.5,
-    borderColor: Colors.lavenderBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xl,
-  },
-  logoCard: {
-    width: 132,
-    height: 132,
-    borderRadius: Radius.xxl,
+  logoSurface: {
     backgroundColor: Colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     ...Shadows.card,
   },
-  logo: {
-    width: 108,
-    height: 108,
+  brandTextBlock: {
+    alignItems: 'center',
+    marginTop: Spacing.xl,
+    gap: 4,
   },
   wordmark: {
-    fontSize: 36,
-    lineHeight: 42,
+    fontSize: 34,
+    lineHeight: 40,
     fontWeight: '800',
-    letterSpacing: -0.8,
+    letterSpacing: -0.7,
     color: Colors.mainText,
   },
   wordmarkAccent: {
     color: Colors.primaryPurple,
   },
   tagline: {
-    ...Typography.subheading,
+    ...Typography.bodyMedium,
     color: Colors.secondaryText,
-    marginTop: Spacing.xs,
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
   },
-  footer: {
-    paddingHorizontal: Spacing.xxl,
-    paddingBottom: Spacing.xxxl,
+  loaderGroup: {
     alignItems: 'center',
-  },
-  loadingBlock: {
-    alignItems: 'center',
-    gap: Spacing.md,
-    width: '100%',
-  },
-  progressTrack: {
-    width: 160,
-    height: 5,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.lavenderBorder,
-    overflow: 'hidden',
-  },
-  progressRunner: {
-    width: 60,
-    height: '100%',
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.primaryPurple,
+    marginTop: Spacing.xxxl,
+    gap: 6,
   },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginBottom: Spacing.xs,
   },
   dot: {
     width: 8,
@@ -343,14 +282,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryPurple,
   },
   message: {
-    ...Typography.subheading,
+    ...Typography.bodyMedium,
     color: Colors.mainText,
-    fontWeight: '700',
+    fontWeight: '600',
+    textAlign: 'center',
   },
   subtitle: {
     ...Typography.caption,
     color: Colors.secondaryText,
-    marginTop: -Spacing.xs,
+    textAlign: 'center',
   },
   recoveryCard: {
     width: '100%',
@@ -360,6 +300,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.border,
     gap: Spacing.sm,
+    marginTop: Spacing.xxl,
     ...Shadows.card,
   },
   recoveryTitle: {

@@ -69,10 +69,12 @@ const STEP_META = [
 ] as const;
 
 export default function SenderSetupWizard() {
-  const { displayName, displayEmail } = useApp();
+  const { displayName, displayEmail, liveSession } = useApp();
   const { senderProfile, updateSenderProfile, saveSenderAddress } = useParcelkaroData();
   const testOtpActive = isTestOtpEnabled();
-  const testPreset = getTestSenderPreset(displayEmail);
+  const activeEmail = (displayEmail || liveSession?.user.email || '').trim().toLowerCase();
+  const testPreset = getTestSenderPreset(activeEmail);
+  const appliedPresetRef = useRef<string | null>(null);
 
   const [step, setStep] = useState(
     testPreset
@@ -114,6 +116,22 @@ export default function SenderSetupWizard() {
     const t = setTimeout(() => setResendSec((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [resendSec]);
+
+  useEffect(() => {
+    if (!testPreset || appliedPresetRef.current === activeEmail) return;
+    appliedPresetRef.current = activeEmail;
+    queueMicrotask(() => {
+      setFullName(testPreset.fullName);
+      setEmail(testPreset.email);
+      setPhone(testPreset.phone);
+      setDob(testPreset.dateOfBirth);
+      setAddress(testPreset.address);
+      setCategories(testPreset.preferredCategories);
+      setContactPref(testPreset.contactPreference);
+      setOtpVerified(false);
+      setStep(1);
+    });
+  }, [activeEmail, testPreset]);
 
   const goStep = async (next: number) => {
     const clamped = Math.max(1, Math.min(TOTAL_STEPS, next));
