@@ -94,7 +94,9 @@ function OnboardingSlideView({
             entering={
               reducedMotion || !isActive
                 ? undefined
-                : FadeInDown.duration(320).springify().damping(18)
+                : FadeInDown.duration(240)
+                    .easing(Easing.out(Easing.cubic))
+                    .withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })
             }
             style={[
               styles.heading,
@@ -108,7 +110,10 @@ function OnboardingSlideView({
             entering={
               reducedMotion || !isActive
                 ? undefined
-                : FadeInDown.delay(70).duration(320)
+                : FadeInDown.delay(60)
+                    .duration(240)
+                    .easing(Easing.out(Easing.cubic))
+                    .withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] })
             }
             style={styles.description}
           >

@@ -32,6 +32,12 @@ import { ROUTES } from '@/constants/routes';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { pickImageFromGallery } from '@/services/mediaService';
+import {
+  TEST_OTP_BANNER_LABEL,
+  isTestOtpEnabled,
+  sendOtpCode,
+  verifyOtpCode,
+} from '@/services/otpService';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 import type { Address, ContactPreference, ParcelCategory } from '@/types/models';
 import { validateEmail, validateFullName } from '@/utils/validation';
@@ -62,9 +68,9 @@ const STEP_META = [
 ] as const;
 
 export default function SenderSetupWizard() {
-  const { appMode, displayName, displayEmail } = useApp();
+  const { displayName, displayEmail } = useApp();
   const { senderProfile, updateSenderProfile, saveSenderAddress } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const testOtpActive = isTestOtpEnabled();
 
   const [step, setStep] = useState(
     Math.min(TOTAL_STEPS, Math.max(1, senderProfile.setupCompleted ? 1 : senderProfile.setupStep || 1)),
@@ -116,31 +122,26 @@ export default function SenderSetupWizard() {
 
   const handleSendOtp = () => {
     setError(undefined);
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length !== 10) {
-      setError('Enter a valid 10-digit mobile number first.');
-      return;
-    }
-    if (!isDemo) {
-      setError(
-        'Live SMS OTP provider is not configured for sender verification yet. Complete setup in Demo Mode to simulate OTP.',
-      );
+    const res = sendOtpCode(phone);
+    if (!res.ok) {
+      setError(res.error ?? 'Unable to send OTP right now.');
       return;
     }
     setOtpSent(true);
     setOtp('');
-    setResendSec(30);
+    setResendSec(res.resendSeconds ?? 30);
   };
 
   const handleVerifyOtp = async () => {
     if (otpVerified) return;
     setError(undefined);
-    if (!isDemo) {
-      setError('Live OTP verification is not available without an SMS provider.');
+    if (!otpSent) {
+      handleSendOtp();
       return;
     }
-    if (otp.trim() !== DEMO_OTP_CODE) {
-      setError(`Invalid Demo OTP. Use test code ${DEMO_OTP_CODE}.`);
+    const res = verifyOtpCode(otp);
+    if (!res.ok) {
+      setError(res.error ?? 'OTP verification failed.');
       return;
     }
     setOtpVerified(true);
@@ -184,7 +185,7 @@ export default function SenderSetupWizard() {
       return;
     }
     if (step === 3) {
-      if (!otpVerified && isDemo) {
+      if (!otpVerified) {
         await handleVerifyOtp();
         return;
       }
@@ -366,7 +367,7 @@ export default function SenderSetupWizard() {
             otpVerified ? (
               <OtpVerifiedCard
                 phone={phone}
-                isDemo={isDemo}
+                isDemo={testOtpActive}
                 onContinue={() => void goStep(4)}
                 continueLabel="Continue to Pickup Address"
               />
@@ -378,8 +379,8 @@ export default function SenderSetupWizard() {
                   resizeMode="contain"
                 />
                 <StatusBadge
-                  label={isDemo ? 'SIMULATED OTP — NO REAL SMS' : 'LIVE PHONE VERIFICATION'}
-                  tone={isDemo ? 'orange' : 'info'}
+                  label={testOtpActive ? TEST_OTP_BANNER_LABEL : 'LIVE PHONE VERIFICATION'}
+                  tone={testOtpActive ? 'orange' : 'info'}
                   iconName="shield-outline"
                 />
                 <View style={styles.phoneDisplayRow}>
@@ -389,9 +390,9 @@ export default function SenderSetupWizard() {
                   </Pressable>
                 </View>
 
-                {isDemo ? (
+                {testOtpActive ? (
                   <Text style={styles.demoOtpHint}>
-                    Demo Test Code: <Text style={styles.bold}>{DEMO_OTP_CODE}</Text> (no SMS sent)
+                    Test OTP: <Text style={styles.bold}>{DEMO_OTP_CODE}</Text> (no SMS sent)
                   </Text>
                 ) : null}
 
@@ -529,7 +530,7 @@ export default function SenderSetupWizard() {
                 resizeMode="contain"
               />
               <StatusBadge
-                label={isDemo ? 'SENDER SETUP COMPLETE (DEMO)' : 'SENDER SETUP COMPLETE'}
+                label="SENDER SETUP COMPLETE"
                 tone="success"
                 iconName="checkmark-circle"
               />
@@ -554,7 +555,9 @@ export default function SenderSetupWizard() {
                   step === 1
                     ? 'Start Setup'
                     : step === 3
-                      ? 'Verify OTP'
+                      ? otpSent
+                        ? 'Verify OTP'
+                        : 'Send OTP'
                       : step === 6
                         ? 'Complete Sender Setup'
                         : step === 7

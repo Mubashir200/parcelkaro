@@ -9,12 +9,15 @@ import {
   type TextInputProps,
 } from 'react-native';
 
+import Animated, { FadeIn } from 'react-native-reanimated';
+
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 
 interface AppInputProps extends TextInputProps {
   label: string;
   error?: string;
   helperText?: string;
+  valid?: boolean;
   leftIconName?: React.ComponentProps<typeof Ionicons>['name'];
   isPassword?: boolean;
 }
@@ -23,6 +26,7 @@ export function AppInput({
   label,
   error,
   helperText,
+  valid = false,
   leftIconName,
   isPassword = false,
   style,
@@ -65,6 +69,14 @@ export function AppInput({
           style={[styles.input, style]}
           {...rest}
         />
+        {valid && !error && !isPassword ? (
+          <Ionicons
+            name="checkmark-circle"
+            size={18}
+            color={Colors.success}
+            style={styles.validIcon}
+          />
+        ) : null}
         {isPassword ? (
           <Pressable
             accessibilityRole="button"
@@ -82,9 +94,13 @@ export function AppInput({
         ) : null}
       </View>
       {error ? (
-        <Text accessibilityRole="alert" style={styles.errorText}>
+        <Animated.Text
+          entering={FadeIn.duration(180)}
+          accessibilityRole="alert"
+          style={styles.errorText}
+        >
           {error}
-        </Text>
+        </Animated.Text>
       ) : helperText ? (
         <Text style={styles.helperText}>{helperText}</Text>
       ) : null}
@@ -121,6 +137,9 @@ const styles = StyleSheet.create({
   },
   leftIcon: {
     marginRight: Spacing.sm,
+  },
+  validIcon: {
+    marginLeft: Spacing.xs,
   },
   input: {
     flex: 1,

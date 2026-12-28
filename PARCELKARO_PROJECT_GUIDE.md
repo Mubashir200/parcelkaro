@@ -390,6 +390,24 @@ npx.cmd expo-doctor
 
 ---
 
+### Shared Test OTP Service (`src/services/otpService.ts`) — `v21`
+- Used identically by **both** `sender-setup.tsx` and `traveller-setup.tsx` (Step 3).
+- Reads `Constants.expoConfig?.extra?.appEnv` (set in `app.config.ts`), `EXPO_PUBLIC_APP_ENV`, and `APP_ENV`; **fails closed to `'production'`** in non-`__DEV__` builds when unset.
+- **Development / Preview:** Accepts test code `123456` with explicit label **`TEST MODE — No SMS sent`**. Never claims an SMS was sent, never claims real phone ownership, and **never** grants Traveller KYC approval.
+- **Production (`!__DEV__ && appEnv === 'production'`):** Test OTP is **completely disabled** and rejects `123456`.
+- **OpenWA decision:** Unofficial WhatsApp automation (OpenWA) is **intentionally rejected** due to ban/account restriction risk and lack of official auth SLA. Future live OTP integration should use **MSG91** or the **official WhatsApp Business Cloud API**.
+
+### Demo Map & Searchable City Picker (`src/components/DemoLocationPicker.tsx`) — `v21`
+- 24 searchable Indian cities (`CITY_PRESETS` in `src/constants/domain.ts`) with PIN prefix and approximate coordinates.
+- Displays a clearly labelled **`DEMO MAP`** preview via `RouteMapCard` — no fake live GPS, no fake traffic, no unnecessary location permission prompts.
+- Unblocks Sender Setup, Traveller Setup, Parcel Booking, and Add Trip wizards while Google Maps SDK credentials remain deferred.
+
+### Micro-Interactions (`v21`)
+- Smooth restrained Intro Wizard text animation (removed `.springify()` bounce; replaced with 240ms cubic fade + 6–8px rise respecting `reducedMotion`).
+- `AppInput`: subtle focus feedback, optional `valid` checkmark, and `FadeIn` error text.
+- `EmptyState`: subtle fade + 6px rise respecting `reducedMotion`.
+- `OtpVerifiedCard`: lightweight 6-dot Reanimated radial completion burst (disabled under `reducedMotion`).
+
 ## M. Future Roadmap (Post-Handoff)
 
 1. **Supabase Schema & RLS Rollout** — Review existing DB, add granular per-user RLS to `0002`, apply `0001`–`0003`.

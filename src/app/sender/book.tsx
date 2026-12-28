@@ -348,7 +348,7 @@ export default function BookParcelScreen() {
 
           {step === 7 ? (
             <View style={styles.gapMd}>
-              <RouteMapCard originCity={pickup.city} destinationCity={destination.city} isDemo={false} />
+              <RouteMapCard originCity={pickup.city} destinationCity={destination.city} isDemo label="DEMO MAP" />
               <PriceSummaryCard price={price} />
             </View>
           ) : null}

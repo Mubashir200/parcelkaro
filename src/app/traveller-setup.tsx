@@ -36,6 +36,12 @@ import {
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { pickImageFromGallery } from '@/services/mediaService';
+import {
+  TEST_OTP_BANNER_LABEL,
+  isTestOtpEnabled,
+  sendOtpCode,
+  verifyOtpCode,
+} from '@/services/otpService';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
 import type { Address, ParcelCategory, TravelMode } from '@/types/models';
 import { validateEmail, validateFullName } from '@/utils/validation';
@@ -67,9 +73,9 @@ const STEP_META = [
 ] as const;
 
 export default function TravellerSetupWizard() {
-  const { appMode, displayName, displayEmail } = useApp();
+  const { displayName, displayEmail } = useApp();
   const { travellerProfile, updateTravellerProfile } = useParcelkaroData();
-  const isDemo = appMode !== 'live';
+  const testOtpActive = isTestOtpEnabled();
 
   const [step, setStep] = useState(
     Math.min(TOTAL_STEPS, Math.max(1, travellerProfile.setupCompleted ? 1 : travellerProfile.setupStep || 1)),
@@ -130,17 +136,34 @@ export default function TravellerSetupWizard() {
 
   const handleSendOtp = () => {
     setError(undefined);
-    if (phone.replace(/\D/g, '').length !== 10) {
-      setError('Enter a valid 10-digit mobile number.');
-      return;
-    }
-    if (!isDemo) {
-      setError('Live SMS OTP is not connected yet. Switch to Demo Mode to test simulated OTP.');
+    const res = sendOtpCode(phone);
+    if (!res.ok) {
+      setError(res.error ?? 'Unable to send OTP right now.');
       return;
     }
     setOtpSent(true);
     setOtp('');
-    setResendSec(30);
+    setResendSec(res.resendSeconds ?? 30);
+  };
+
+  const handleVerifyOtp = async () => {
+    if (otpVerified) return;
+    setError(undefined);
+    if (!otpSent) {
+      handleSendOtp();
+      return;
+    }
+    const res = verifyOtpCode(otp);
+    if (!res.ok) {
+      setError(res.error ?? 'OTP verification failed.');
+      return;
+    }
+    setOtpVerified(true);
+    await updateTravellerProfile({
+      phone: phone.replace(/\D/g, ''),
+      phoneVerified: true,
+      phoneVerificationMode: 'demo',
+    });
   };
 
   const handleNext = async () => {
@@ -166,16 +189,11 @@ export default function TravellerSetupWizard() {
       return;
     }
     if (step === 3) {
-      if (otpVerified) return;
-      if (!isDemo) return setError('Live OTP verification is unavailable without an SMS provider.');
-      if (otp.trim() !== DEMO_OTP_CODE) {
-        return setError(`Invalid Demo OTP. Enter ${DEMO_OTP_CODE}.`);
+      if (!otpVerified) {
+        await handleVerifyOtp();
+        return;
       }
-      setOtpVerified(true);
-      await updateTravellerProfile({
-        phoneVerified: true,
-        phoneVerificationMode: 'demo',
-      });
+      await goStep(4);
       return;
     }
     if (step === 4) {
@@ -298,7 +316,7 @@ export default function TravellerSetupWizard() {
             otpVerified ? (
               <OtpVerifiedCard
                 phone={phone}
-                isDemo={isDemo}
+                isDemo={testOtpActive}
                 onContinue={() => void goStep(4)}
                 continueLabel="Continue to Travel Profile"
               />
@@ -306,12 +324,18 @@ export default function TravellerSetupWizard() {
               <AppCard style={styles.centerCard}>
                 <Image source={FeatureAssets.otpPhoneLock} style={styles.otpImage} resizeMode="contain" />
                 <StatusBadge
-                  label={isDemo ? 'SIMULATED OTP — NO REAL SMS' : 'LIVE PHONE OTP'}
-                  tone={isDemo ? 'orange' : 'info'}
+                  label={testOtpActive ? TEST_OTP_BANNER_LABEL : 'LIVE PHONE VERIFICATION'}
+                  tone={testOtpActive ? 'orange' : 'info'}
+                  iconName="shield-outline"
                 />
-                <Text style={styles.phoneText}>+91 {phone || 'XXXXXXXXXX'}</Text>
-                {isDemo ? (
-                  <Text style={styles.demoHint}>Demo Test OTP: {DEMO_OTP_CODE}</Text>
+                <View style={styles.phoneDisplayRow}>
+                  <Text style={styles.phoneText}>+91 {phone || 'XXXXXXXXXX'}</Text>
+                  <Pressable onPress={() => void goStep(2)}>
+                    <Text style={styles.link}>Edit</Text>
+                  </Pressable>
+                </View>
+                {testOtpActive ? (
+                  <Text style={styles.demoHint}>Test OTP: {DEMO_OTP_CODE} (no SMS sent)</Text>
                 ) : null}
                 {!otpSent ? (
                   <AppButton label="Send OTP to Verify" size="md" onPress={handleSendOtp} />
@@ -439,11 +463,13 @@ export default function TravellerSetupWizard() {
                   step === 1
                     ? 'Start Registration'
                     : step === 3
-                      ? 'Verify OTP'
+                      ? otpSent
+                        ? 'Verify OTP'
+                        : 'Send OTP'
                       : step === 7
                         ? 'Save Traveller Profile'
                         : step === 8
-                          ? 'Continue to Demo KYC Wizard'
+                          ? 'Continue to KYC Setup'
                           : 'Continue'
                 }
                 onPress={() => void handleNext()}
@@ -480,6 +506,7 @@ const styles = StyleSheet.create({
   muted: { ...Typography.caption, color: Colors.secondaryText },
   bodyDark: { ...Typography.bodyMedium, color: Colors.mainText },
   phoneText: { ...Typography.heading, color: Colors.mainText },
+  phoneDisplayRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   demoHint: { ...Typography.caption, color: '#92400E', backgroundColor: Colors.orangeSoft, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.md, fontWeight: '700' },
   otpWrap: { width: '100%', gap: Spacing.sm },
   resendBtn: { alignItems: 'center', paddingTop: Spacing.xs },

@@ -10,20 +10,24 @@ Android peer-to-peer parcel delivery app built with **React Native**, **Expo SDK
 
 ---
 
-## Project Status (`v18`)
+## Project Status (`v21` — Prompt V20 Wizard Fixes & Micro-Interactions)
 
 | Area | Status |
 | --- | --- |
-| Foundation, Git Backup (`v1`–`v18`), Dev Client & Assets | Complete |
-| Native Splash → Branded JS Launch Lifecycle (`onLayout` handoff) | Fixed (`v18`) |
+| Foundation, Git Backup (`v1`–`v21`), EAS Linked (`eb2475e7-6033-4823-be96-c17b1df80677`) | Complete |
+| Native Splash → Branded JS Launch Lifecycle (`onLayout` handoff) | Complete |
+| Intro Wizard (9 slides, restrained non-bouncy text fade/rise, reduced-motion aware) | Updated (`v21`) |
 | Supabase Auth (Email, Google PKCE, Password Reset, Honest Error States) | Live |
-| User-Facing Demo Mode & Seeded Fictional Data | Removed (`v18`) |
-| Sender Setup (7 steps) & Traveller Setup (8 steps) + Preserved OTP UI | Complete (SMS provider pending) |
-| Sender / Traveller Dashboards, Profile Photo Editing & Tablet Responsiveness | Complete (empty states until live DB tables deployed) |
+| Global Demo Mode & Fictional Seed Data | Removed (`v18`) |
+| Shared Test OTP Service (`123456` in dev/preview ONLY; **disabled in production**) | Updated (`v21`) |
+| Searchable 24-City `DEMO MAP` Picker (Google Maps deferred) | Added (`v21`) |
+| Micro-Interactions (input valid/error fade, empty-state fade, OTP radial burst) | Added (`v21`) |
+| Sender & Traveller Dashboards, Profile Photo Editing & Tablet Responsiveness | Complete (empty states until live DB tables deployed) |
 | Payments Screen & Service | Preserved (Razorpay deferred to final milestone) |
 | Live Supabase Tables (`profiles`, `trips`, `payments` exist; 7 missing) | Migration proposal ready (`0004`) — NOT executed |
+| OpenWA (unofficial WhatsApp automation) | **Not integrated** (use MSG91 or official WhatsApp Business Cloud API later) |
 | Local Windows Android Dev Build (`C:/pkcxx` + Ninja `1.13.2`) | Preserved & Working |
-| Signed Production `.aab` / Play Store Release | Pending signing keystore & EAS project ID |
+| Signed Production `.aab` / Play Store Release | Pending signing keystore & live providers |
 
 ---
 

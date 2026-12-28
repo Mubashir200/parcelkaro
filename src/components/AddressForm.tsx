@@ -6,6 +6,7 @@ import { AppButton } from '@/components/AppButton';
 import { AppInput } from '@/components/AppInput';
 import { AppModal } from '@/components/AppModal';
 import { ChipSelector } from '@/components/ChipSelector';
+import { DemoLocationPicker } from '@/components/DemoLocationPicker';
 import { CITY_PRESETS, findCityCoords } from '@/constants/domain';
 import {
   openDeviceAppSettings,
@@ -90,7 +91,23 @@ export function AddressForm({
         ) : null}
       </View>
 
-      <Text style={styles.quickLabel}>Quick city presets</Text>
+      <DemoLocationPicker
+        label="Quick City Selection (Demo Map)"
+        selectedCity={value.city}
+        selectedState={value.state}
+        showDemoMapPreview={Boolean(value.city)}
+        onSelectCity={(preset) => {
+          patch({
+            city: preset.name,
+            state: preset.state,
+            pinCode: value.pinCode || preset.pinPrefix,
+            coordinates: preset.coords,
+            source: 'demo_pin',
+          });
+        }}
+      />
+
+      <Text style={styles.quickLabel}>Popular cities</Text>
       <View style={styles.presetWrap}>
         <ChipSelector
           options={CITY_PRESETS.slice(0, 6).map((c) => ({ value: c.name, label: c.name }))}

@@ -13,6 +13,7 @@ export type { ChipOption } from '@/components/ChipSelector';
 export { ConfirmationModal } from '@/components/ConfirmationModal';
 export { DateOfBirthPicker, formatFriendlyDate } from '@/components/DateOfBirthPicker';
 export { DateTimeField } from '@/components/DateTimeField';
+export { DemoLocationPicker } from '@/components/DemoLocationPicker';
 export { DeliveryCard } from '@/components/DeliveryCard';
 export { DevModeBanner } from '@/components/DevModeBanner';
 export { EditProfileModal } from '@/components/EditProfileModal';

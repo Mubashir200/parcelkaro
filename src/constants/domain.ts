@@ -27,6 +27,20 @@ export const CITY_PRESETS: readonly CityPreset[] = [
   { name: 'Ahmedabad', state: 'Gujarat', pinPrefix: '380001', coords: { latitude: 23.0225, longitude: 72.5714 } },
   { name: 'Jaipur', state: 'Rajasthan', pinPrefix: '302001', coords: { latitude: 26.9124, longitude: 75.7873 } },
   { name: 'Kochi', state: 'Kerala', pinPrefix: '682001', coords: { latitude: 9.9312, longitude: 76.2673 } },
+  { name: 'Lucknow', state: 'Uttar Pradesh', pinPrefix: '226001', coords: { latitude: 26.8467, longitude: 80.9462 } },
+  { name: 'Surat', state: 'Gujarat', pinPrefix: '395001', coords: { latitude: 21.1702, longitude: 72.8311 } },
+  { name: 'Nagpur', state: 'Maharashtra', pinPrefix: '440001', coords: { latitude: 21.1458, longitude: 79.0882 } },
+  { name: 'Indore', state: 'Madhya Pradesh', pinPrefix: '452001', coords: { latitude: 22.7196, longitude: 75.8577 } },
+  { name: 'Bhopal', state: 'Madhya Pradesh', pinPrefix: '462001', coords: { latitude: 23.2599, longitude: 77.4126 } },
+  { name: 'Chandigarh', state: 'Chandigarh', pinPrefix: '160001', coords: { latitude: 30.7333, longitude: 76.7794 } },
+  { name: 'Coimbatore', state: 'Tamil Nadu', pinPrefix: '641001', coords: { latitude: 11.0168, longitude: 76.9558 } },
+  { name: 'Visakhapatnam', state: 'Andhra Pradesh', pinPrefix: '530001', coords: { latitude: 17.6868, longitude: 83.2185 } },
+  { name: 'Patna', state: 'Bihar', pinPrefix: '800001', coords: { latitude: 25.5941, longitude: 85.1376 } },
+  { name: 'Bhubaneswar', state: 'Odisha', pinPrefix: '751001', coords: { latitude: 20.2961, longitude: 85.8245 } },
+  { name: 'Guwahati', state: 'Assam', pinPrefix: '781001', coords: { latitude: 26.1445, longitude: 91.7362 } },
+  { name: 'Thiruvananthapuram', state: 'Kerala', pinPrefix: '695001', coords: { latitude: 8.5241, longitude: 76.9366 } },
+  { name: 'Vadodara', state: 'Gujarat', pinPrefix: '390001', coords: { latitude: 22.3072, longitude: 73.1812 } },
+  { name: 'Mysuru', state: 'Karnataka', pinPrefix: '570001', coords: { latitude: 12.2958, longitude: 76.6394 } },
 ] as const;
 
 export function findCityCoords(cityName: string): Coordinates {

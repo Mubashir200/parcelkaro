@@ -118,6 +118,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     ...config.extra,
+    appEnv: APP_ENV,
     router: {
       origin: false,
     },

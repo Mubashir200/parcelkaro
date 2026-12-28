@@ -31,9 +31,11 @@ Use this checklist before generating a signed production **Android App Bundle (`
 - [ ] Verify RLS prevents: reading other users' private profiles/parcels/addresses, self-approving `traveller_approval_status` / `kyc_status`, and accepting your own parcel.
 - [ ] Replace remaining local wizard/profile persistence with full Supabase CRUD & Realtime subscriptions and verify end-to-end with two real test accounts.
 
-## 4. OTP, KYC & Payments (Intentionally Pending in v18)
-- [ ] **Live SMS OTP Provider:** Connect Supabase Phone Auth / Twilio / MSG91 for Sender, Traveller, Pickup, and Delivery OTPs. (Do **not** ship simulated OTP `123456` in production!)
-- [ ] **Real Traveller KYC Provider:** Connect compliant server-side identity verification; never let client state set `approved`.
+## 4. OTP, Maps, KYC & Payments (Intentionally Pending)
+- [x] Shared test OTP service (`src/services/otpService.ts`) verified for both Sender & Traveller (`123456` in dev/preview only; **disabled in production**, fail-closed via `extra.appEnv`).
+- [ ] **Live SMS OTP Provider:** Connect **MSG91** or **official WhatsApp Business Cloud API** (do **not** use OpenWA). Never ship a fixed OTP bypass in production!
+- [ ] **Google Maps Integration:** Replace `DemoLocationPicker` (`DEMO MAP`) with Google Places Autocomplete & Maps SDK when API keys/billing are ready.
+- [ ] **Real Traveller KYC Provider:** Connect compliant server-side identity verification; never let client state or test OTP set `approved`.
 - [ ] **Real Payment Gateway (Razorpay — Final Milestone):** Implement server-side order creation (Supabase Edge Function), signature verification, webhook reconciliation, escrow/payout ledger, and real receipts.
 
 ## 5. Startup, UI & Performance

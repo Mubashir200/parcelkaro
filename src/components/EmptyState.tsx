@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeInDown } from 'react-native-reanimated';
 
 import { AppButton } from '@/components/AppButton';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
@@ -20,8 +21,32 @@ export function EmptyState({
   actionLabel,
   onAction,
 }: EmptyStateProps) {
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReducedMotion(enabled);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   return (
-    <View style={styles.container}>
+    <Animated.View
+      entering={
+        reducedMotion
+          ? undefined
+          : FadeInDown.duration(260)
+              .easing(Easing.out(Easing.cubic))
+              .withInitialValues({
+                opacity: 0,
+                transform: [{ translateY: 6 }],
+              })
+      }
+      style={styles.container}
+    >
       <View style={styles.iconCircle}>
         <Ionicons name={iconName} size={32} color={Colors.primaryPurple} />
       </View>
@@ -32,7 +57,7 @@ export function EmptyState({
           <AppButton label={actionLabel} onPress={onAction} size="md" />
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

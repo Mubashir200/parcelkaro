@@ -10,12 +10,12 @@ import {
   AppInput,
   ChipSelector,
   DateTimeField,
-  DevModeBanner,
+  DemoLocationPicker,
   ProgressHeader,
   RouteMapCard,
   ToggleRow,
 } from '@/components';
-import { CITY_PRESETS, PARCEL_CATEGORIES, TRAVEL_MODES } from '@/constants/domain';
+import { PARCEL_CATEGORIES, TRAVEL_MODES } from '@/constants/domain';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { formatINR } from '@/services/pricingService';
 import { Colors, Radius, Spacing, Typography } from '@/theme/tokens';
@@ -30,7 +30,7 @@ const TITLES = [
   'Parcel Preferences',
   'Route Preview',
   'Carrying Fee',
-  'Review & Publish Demo Trip',
+  'Review & Publish Trip',
 ] as const;
 
 export default function AddTripWizard() {
@@ -129,9 +129,6 @@ export default function AddTripWizard() {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.bannerWrap}>
-            <DevModeBanner modeLabel="DEMO TRIP · Published Locally" tone="demo" />
-          </View>
           <View style={styles.headerBlock}>
             <Text style={styles.stepTag}>TRIP STEP {step} OF {TOTAL_STEPS}</Text>
             <Text style={styles.title}>{TITLES[step - 1]}</Text>
@@ -139,10 +136,11 @@ export default function AddTripWizard() {
 
           {step === 1 ? (
             <AppCard style={styles.gapMd}>
-              <ChipSelector
-                options={CITY_PRESETS.slice(0, 8).map((c) => ({ value: c.name, label: c.name }))}
-                selected={[originCity]}
-                onToggle={setOriginCity}
+              <DemoLocationPicker
+                label="Starting City"
+                selectedCity={originCity}
+                onSelectCity={(c) => setOriginCity(c.name)}
+                showDemoMapPreview={Boolean(originCity)}
               />
               <AppInput label="Starting City *" value={originCity} onChangeText={setOriginCity} leftIconName="location-outline" />
               <AppInput label="Pickup Hub / Landmark" value={originAddress} onChangeText={setOriginAddress} leftIconName="flag-outline" />
@@ -151,10 +149,12 @@ export default function AddTripWizard() {
 
           {step === 2 ? (
             <AppCard style={styles.gapMd}>
-              <ChipSelector
-                options={CITY_PRESETS.slice(0, 8).map((c) => ({ value: c.name, label: c.name }))}
-                selected={[destCity]}
-                onToggle={setDestCity}
+              <DemoLocationPicker
+                label="Destination City"
+                selectedCity={destCity}
+                previewDestinationCity={originCity}
+                onSelectCity={(c) => setDestCity(c.name)}
+                showDemoMapPreview={Boolean(destCity)}
               />
               <AppInput label="Destination City *" value={destCity} onChangeText={setDestCity} leftIconName="location-outline" />
               <AppInput label="Drop Hub / Landmark" value={destAddress} onChangeText={setDestAddress} leftIconName="flag-outline" />

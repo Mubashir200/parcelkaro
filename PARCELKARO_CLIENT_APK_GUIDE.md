@@ -112,8 +112,10 @@ Audited directly against `src/` imports and live read-only REST probes (`2026-12
 | 10 | **Payment Records** | **NO** — preserved UI/service; Razorpay deferred | `public.payments`: **EXISTS** (HTTP 401 RLS-protected — **columns not inspected yet**) | **Deferred** (final milestone: Razorpay + Edge Function) |
 
 ### Also Pending (External Providers)
-- **Live SMS OTP Provider:** Sender/Traveller OTP UI is preserved, but no real SMS provider is connected yet.
-- **Real Traveller KYC Provider:** Clients remain unverified until server-side KYC approval exists.
+- **Live SMS OTP Provider:** Both Sender and Traveller wizards currently share `src/services/otpService.ts` using test OTP `123456` in **development & preview builds only** (`TEST MODE — No SMS sent`). In **production builds**, test OTP is completely disabled. OpenWA is **not** used. Future official options: **MSG91** or **official WhatsApp Business Cloud API**.
+- **Google Maps SDK / Places Autocomplete:** Deferred. Wizards currently use `DemoLocationPicker` (`DEMO MAP` + 24 searchable Indian cities, no fake live GPS or traffic) so client testing is never blocked.
+- **Real Traveller KYC Provider:** Clients remain unverified until server-side KYC approval exists. Test OTP never grants KYC approval.
+- **Real Payment Gateway (Razorpay):** Deferred to the final milestone.
 - **Google Sign-In Secret Rotation:** Rotate the previously pasted Web Client Secret and store it **only** inside Supabase Dashboard → Authentication → Providers → Google. Verify `parcelkaro://auth/callback` is listed in Supabase Redirect URLs.
 
 ---
