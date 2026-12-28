@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, StatusBadge } from '@/components';
 import { OnboardingAssets } from '@/constants/assets';
 import { ROUTES } from '@/constants/routes';
+import { isTestWizardAccount } from '@/constants/testAccounts';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/theme/tokens';
@@ -51,8 +52,9 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
 ];
 
 export default function RoleSelectionScreen() {
-  const { displayName, selectedRole, selectRole, signOut } = useApp();
+  const { displayName, displayEmail, selectedRole, selectRole, signOut } = useApp();
   const { senderProfile, travellerProfile } = useParcelkaroData();
+  const alwaysShowWizard = isTestWizardAccount(displayEmail);
   const [picked, setPicked] = useState<UserRole | null>(selectedRole);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | undefined>();
@@ -68,10 +70,14 @@ export default function RoleSelectionScreen() {
         return;
       }
       if (picked === 'sender') {
-        router.replace(senderProfile.setupCompleted ? ROUTES.senderHome : ROUTES.senderSetup);
+        router.replace(
+          !alwaysShowWizard && senderProfile.setupCompleted
+            ? ROUTES.senderHome
+            : ROUTES.senderSetup,
+        );
         return;
       }
-      if (!travellerProfile.setupCompleted) {
+      if (alwaysShowWizard || !travellerProfile.setupCompleted) {
         router.replace(ROUTES.travellerSetup);
         return;
       }

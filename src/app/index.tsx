@@ -3,6 +3,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ROUTES } from '@/constants/routes';
+import { isTestWizardAccount } from '@/constants/testAccounts';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { Colors } from '@/theme/tokens';
@@ -14,8 +15,9 @@ import { Colors } from '@/theme/tokens';
  * to prevent duplicate splash layers during cold launch and reload.
  */
 export default function EntryScreen() {
-  const { isHydrating, onboardingCompleted, isAuthenticated, selectedRole } = useApp();
+  const { isHydrating, onboardingCompleted, isAuthenticated, selectedRole, displayEmail } = useApp();
   const { ready, senderProfile, travellerProfile } = useParcelkaroData();
+  const alwaysShowWizard = isTestWizardAccount(displayEmail);
 
   if (isHydrating || !ready) {
     return <View style={styles.placeholder} />;
@@ -36,12 +38,16 @@ export default function EntryScreen() {
   if (selectedRole === 'sender') {
     return (
       <Redirect
-        href={senderProfile.setupCompleted ? ROUTES.senderHome : ROUTES.senderSetup}
+        href={
+          !alwaysShowWizard && senderProfile.setupCompleted
+            ? ROUTES.senderHome
+            : ROUTES.senderSetup
+        }
       />
     );
   }
 
-  if (!travellerProfile.setupCompleted) {
+  if (alwaysShowWizard || !travellerProfile.setupCompleted) {
     return <Redirect href={ROUTES.travellerSetup} />;
   }
 

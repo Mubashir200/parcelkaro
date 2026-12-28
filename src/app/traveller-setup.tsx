@@ -33,6 +33,7 @@ import {
   TRAVEL_MODES,
   WEEK_DAYS,
 } from '@/constants/domain';
+import { getTestTravellerPreset } from '@/constants/testAccounts';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { pickImageFromGallery } from '@/services/mediaService';
@@ -76,27 +77,50 @@ export default function TravellerSetupWizard() {
   const { displayName, displayEmail } = useApp();
   const { travellerProfile, updateTravellerProfile } = useParcelkaroData();
   const testOtpActive = isTestOtpEnabled();
+  const testPreset = getTestTravellerPreset(displayEmail);
 
   const [step, setStep] = useState(
-    Math.min(TOTAL_STEPS, Math.max(1, travellerProfile.setupCompleted ? 1 : travellerProfile.setupStep || 1)),
+    testPreset
+      ? 1
+      : Math.min(TOTAL_STEPS, Math.max(1, travellerProfile.setupCompleted ? 1 : travellerProfile.setupStep || 1)),
   );
-  const [fullName, setFullName] = useState(travellerProfile.fullName || displayName);
-  const [email, setEmail] = useState(travellerProfile.email || displayEmail);
-  const [phone, setPhone] = useState(travellerProfile.phone);
+  const [fullName, setFullName] = useState(testPreset?.fullName ?? (travellerProfile.fullName || displayName));
+  const [email, setEmail] = useState(testPreset?.email ?? (travellerProfile.email || displayEmail));
+  const [phone, setPhone] = useState(testPreset?.phone ?? travellerProfile.phone);
   const [photoUri, setPhotoUri] = useState<string | null>(travellerProfile.photoUri ?? null);
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(travellerProfile.phoneVerified);
+  const [otpVerified, setOtpVerified] = useState(
+    testPreset ? false : travellerProfile.phoneVerified,
+  );
   const [resendSec, setResendSec] = useState(0);
-  const [travelMode, setTravelMode] = useState<TravelMode>(travellerProfile.travelMode);
-  const [vehicleType, setVehicleType] = useState(travellerProfile.vehicleType);
-  const [vehicleReg, setVehicleReg] = useState(travellerProfile.vehicleRegMasked);
-  const [capacity, setCapacity] = useState(String(travellerProfile.maxCapacityKg));
-  const [serviceAreas, setServiceAreas] = useState<string[]>(travellerProfile.serviceAreas);
-  const [homeAddress, setHomeAddress] = useState<Address>(travellerProfile.homeAddress ?? EMPTY_ADDRESS);
-  const [maxDistance, setMaxDistance] = useState(String(travellerProfile.maxDeliveryDistanceKm));
-  const [categories, setCategories] = useState<ParcelCategory[]>(travellerProfile.preferredCategories);
-  const [days, setDays] = useState<string[]>(travellerProfile.availableDays);
+  const [travelMode, setTravelMode] = useState<TravelMode>(
+    testPreset?.travelMode ?? travellerProfile.travelMode,
+  );
+  const [vehicleType, setVehicleType] = useState(
+    testPreset?.vehicleType ?? travellerProfile.vehicleType,
+  );
+  const [vehicleReg, setVehicleReg] = useState(
+    testPreset?.vehicleRegMasked ?? travellerProfile.vehicleRegMasked,
+  );
+  const [capacity, setCapacity] = useState(
+    String(testPreset?.maxCapacityKg ?? travellerProfile.maxCapacityKg),
+  );
+  const [serviceAreas, setServiceAreas] = useState<string[]>(
+    testPreset?.serviceAreas ?? travellerProfile.serviceAreas,
+  );
+  const [homeAddress, setHomeAddress] = useState<Address>(
+    testPreset?.homeAddress ?? travellerProfile.homeAddress ?? EMPTY_ADDRESS,
+  );
+  const [maxDistance, setMaxDistance] = useState(
+    String(testPreset?.maxDeliveryDistanceKm ?? travellerProfile.maxDeliveryDistanceKm),
+  );
+  const [categories, setCategories] = useState<ParcelCategory[]>(
+    testPreset?.preferredCategories ?? travellerProfile.preferredCategories,
+  );
+  const [days, setDays] = useState<string[]>(
+    testPreset?.availableDays ?? travellerProfile.availableDays,
+  );
   const [notifUpdates, setNotifUpdates] = useState(travellerProfile.notifications.parcelUpdates);
   const [error, setError] = useState<string | undefined>();
   const [addrErrors, setAddrErrors] = useState<

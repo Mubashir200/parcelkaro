@@ -29,6 +29,7 @@ import {
 import { FeatureAssets, OnboardingAssets } from '@/constants/assets';
 import { DEMO_OTP_CODE, PARCEL_CATEGORIES } from '@/constants/domain';
 import { ROUTES } from '@/constants/routes';
+import { getTestSenderPreset } from '@/constants/testAccounts';
 import { useApp } from '@/contexts/AppContext';
 import { useParcelkaroData } from '@/contexts/ParcelkaroDataContext';
 import { pickImageFromGallery } from '@/services/mediaService';
@@ -71,22 +72,33 @@ export default function SenderSetupWizard() {
   const { displayName, displayEmail } = useApp();
   const { senderProfile, updateSenderProfile, saveSenderAddress } = useParcelkaroData();
   const testOtpActive = isTestOtpEnabled();
+  const testPreset = getTestSenderPreset(displayEmail);
 
   const [step, setStep] = useState(
-    Math.min(TOTAL_STEPS, Math.max(1, senderProfile.setupCompleted ? 1 : senderProfile.setupStep || 1)),
+    testPreset
+      ? 1
+      : Math.min(TOTAL_STEPS, Math.max(1, senderProfile.setupCompleted ? 1 : senderProfile.setupStep || 1)),
   );
-  const [fullName, setFullName] = useState(senderProfile.fullName || displayName);
-  const [email, setEmail] = useState(senderProfile.email || displayEmail);
-  const [phone, setPhone] = useState(senderProfile.phone);
+  const [fullName, setFullName] = useState(testPreset?.fullName ?? (senderProfile.fullName || displayName));
+  const [email, setEmail] = useState(testPreset?.email ?? (senderProfile.email || displayEmail));
+  const [phone, setPhone] = useState(testPreset?.phone ?? senderProfile.phone);
   const [photoUri, setPhotoUri] = useState<string | null>(senderProfile.photoUri ?? null);
-  const [dob, setDob] = useState(senderProfile.dateOfBirth ?? '');
+  const [dob, setDob] = useState(testPreset?.dateOfBirth ?? (senderProfile.dateOfBirth ?? ''));
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(senderProfile.phoneVerified);
+  const [otpVerified, setOtpVerified] = useState(
+    testPreset ? false : senderProfile.phoneVerified,
+  );
   const [resendSec, setResendSec] = useState(0);
-  const [address, setAddress] = useState<Address>(senderProfile.address ?? EMPTY_ADDRESS);
-  const [categories, setCategories] = useState<ParcelCategory[]>(senderProfile.preferredCategories);
-  const [contactPref, setContactPref] = useState<ContactPreference>(senderProfile.contactPreference);
+  const [address, setAddress] = useState<Address>(
+    testPreset?.address ?? senderProfile.address ?? EMPTY_ADDRESS,
+  );
+  const [categories, setCategories] = useState<ParcelCategory[]>(
+    testPreset?.preferredCategories ?? senderProfile.preferredCategories,
+  );
+  const [contactPref, setContactPref] = useState<ContactPreference>(
+    testPreset?.contactPreference ?? senderProfile.contactPreference,
+  );
   const [notifUpdates, setNotifUpdates] = useState(senderProfile.notifications.parcelUpdates);
   const [notifMessages, setNotifMessages] = useState(senderProfile.notifications.messages);
   const [notifPromos, setNotifPromos] = useState(senderProfile.notifications.promotions);
